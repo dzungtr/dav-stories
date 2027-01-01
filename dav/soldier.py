@@ -1,162 +1,43 @@
-"""Paratrooper: body mesh and skeleton built here, gear from assets/paratrooper (Sculta)."""
+"""Paratrooper: rig, gear and poses. Body mesh in soldier_body.py, gear in assets/paratrooper (Sculta)."""
 import math
 
 import bpy
-import bmesh
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
-from mathutils.noise import fractal, noise
 
-from .core import ROOT, import_glb, link, material
+from .core import ROOT, import_glb, link
+from .soldier_body import BONES, FINGERS, assign, body as body_mesh, coords
+from .soldier_look import finish
 
 GEAR = ROOT / "assets/paratrooper/paratrooper_gear.glb"
 
-# Rest pose: feet at z=0, facing +X, left side +Y. name: (parent, head, tail, skin radius)
-_SIDE = {
-    "upperarm": ("chest", (0, .185, 1.415), (0, .395, 1.215), .062),
-    "forearm": ("upperarm", (0, .395, 1.215), (.02, .575, 1.010), .050),
-    "hand": ("forearm", (.02, .575, 1.010), (.035, .645, .925), .040),
-    "thigh": ("pelvis", (0, .095, .930), (.015, .130, .500), .090),
-    "shin": ("thigh", (.015, .130, .500), (-.015, .150, .095), .064),
-    "foot": ("shin", (-.015, .150, .095), (.165, .170, .035), .050),
-}
-BONES = {
-    "pelvis": (None, (0, 0, .930), (0, 0, 1.060), .140),
-    "spine": ("pelvis", (0, 0, 1.060), (0, 0, 1.220), .140),
-    "chest": ("spine", (0, 0, 1.220), (0, 0, 1.450), .150),
-    "head": ("chest", (0, 0, 1.470), (0, 0, 1.700), .090),
-}
-for _n, (_p, _h, _t, _r) in _SIDE.items():
-    for _s, _k in (("l", 1), ("r", -1)):
-        BONES[f"{_n}_{_s}"] = (_p if _p in BONES else f"{_p}_{_s}",
-                               (_h[0], _h[1] * _k, _h[2]), (_t[0], _t[1] * _k, _t[2]), _r)
-ROOT_Z = 0.930
+# Hand shapes: curl of the fingers, curl of the thumb, spread. 0..1 each.
+FLAT, RELAXED, GRIP = (.05, .05, .7), (.34, .30, .25), (.95, .80, 0)
 
 
-def _camo():
-    """Four-colour woodland pattern in rest-pose space, so it sticks to the cloth."""
-    m, n = material("camo")
-    co = n.new("ShaderNodeTexCoord").outputs["Generated"]
-    vec = n.new("ShaderNodeVectorMath", {0: co, 1: (.45, 1.3, 1.75)}, operation="MULTIPLY").outputs[0]
-    col = (.105, .135, .060, 1)
-    for i, (c, lim) in enumerate([((.052, .075, .032, 1), .52), ((.105, .066, .036, 1), .575), ((.016, .018, .014, 1), .625)]):
-        v = n.new("ShaderNodeVectorMath", {0: vec, 1: (i * 3.1, i * 1.7, i * 5.3)}, operation="ADD").outputs[0]
-        col = n.mix(n.remap(n.noise(v, 7.5 + i, 3.0), lim, lim + .012), col, c)
-    bump = n.new("ShaderNodeBump", {"Strength": .25, "Distance": .004, "Height": n.noise(vec, 60, 3.0)})
-    n.out(n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": .88,
-                                             "Normal": bump.outputs[0]}).outputs[0])
-    return m
+def _ramp(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
 
 
-def _plain(name, color, rough):
-    m, n = material(name)
-    n.out(n.new("ShaderNodeBsdfPrincipled", {"Base Color": (*color, 1), "Roughness": rough}).outputs[0])
-    return m
+def _hose_weights(co):
+    """The mask end follows the head and the lower end the chest."""
+    chest = _ramp((1.535 - co[:, 2]) / .20)
+    return {"head": 1 - chest, "chest": chest}
 
 
-def _limb(bm, a, b, ra, rb, flat=1.0, steps=10, ring=16):
-    """Closed tapered capsule from a to b."""
-    a, b = Vector(a), Vector(b)
-    q = (b - a).to_track_quat("Z", "X")
-    length = (b - a).length
-    rows = []
-    prof = [(-ra * math.cos(t * math.pi / 8), ra * math.sin(t * math.pi / 8)) for t in range(1, 4)]
-    prof += [(length * i / steps, ra + (rb - ra) * i / steps) for i in range(steps + 1)]
-    prof += [(length + rb * math.sin(t * math.pi / 8), rb * math.cos(t * math.pi / 8)) for t in range(1, 4)]
-    for z, r in prof:
-        rows.append([bm.verts.new(a + q @ Vector((r * math.cos(k * math.tau / ring),
-                                                 r * flat * math.sin(k * math.tau / ring), z))) for k in range(ring)])
-    for r0, r1 in zip(rows, rows[1:]):
-        for k in range(ring):
-            bm.faces.new((r0[k], r0[(k + 1) % ring], r1[(k + 1) % ring], r1[k]))
-    bm.faces.new(reversed(rows[0]))
-    bm.faces.new(rows[-1])
+def _boot_weights(side):
+    def weights(co):
+        shin = _ramp((co[:, 2] - .078) / .075)
+        return {f"foot_{side}": 1 - shin, f"shin_{side}": shin}
+    return weights
 
 
-def _torso(bm):
-    ring = 28
-    prof = [(.845, .060, .080), (.870, .115, .150), (.930, .128, .170), (1.02, .112, .150), (1.12, .112, .148),
-            (1.24, .124, .168), (1.35, .128, .186), (1.42, .112, .180), (1.465, .082, .120), (1.50, .058, .062),
-            (1.55, .056, .056)]
-    rows = [[bm.verts.new((rx * math.cos(k * math.tau / ring), ry * math.sin(k * math.tau / ring), z))
-             for k in range(ring)] for z, rx, ry in prof]
-    for r0, r1 in zip(rows, rows[1:]):
-        for k in range(ring):
-            bm.faces.new((r0[k], r0[(k + 1) % ring], r1[(k + 1) % ring], r1[k]))
-    bm.faces.new(reversed(rows[0]))
-    bm.faces.new(rows[-1])
-
-
-def _segment_distance(co, a, b):
-    ab = b - a
-    t = np.clip(((co - a) @ ab) / (ab @ ab), 0, 1)
-    return np.linalg.norm(co - (a + t[:, None] * ab), axis=1)
-
-
-def _body_mesh():
-    bm = bmesh.new()
-    _torso(bm)
-    _limb(bm, (.012, 0, 1.56), (.012, 0, 1.665), .082, .088, flat=.88)
-    for k in (1, -1):
-        def p(x, y, z):
-            return (x, y * k, z)
-        _limb(bm, p(0, .165, 1.405), p(0, .395, 1.215), .070, .056)
-        _limb(bm, p(0, .395, 1.215), p(.018, .560, 1.026), .057, .043)
-        _limb(bm, p(.020, .572, 1.012), p(.030, .622, .952), .036, .040, flat=.62)
-        _limb(bm, p(.030, .618, .955), p(.040, .668, .893), .034, .022, flat=.7)
-        _limb(bm, p(.045, .575, .990), p(.075, .605, .930), .017, .014)
-        _limb(bm, p(0, .098, .900), p(.015, .130, .500), .098, .068)
-        _limb(bm, p(.015, .130, .500), p(-.010, .148, .205), .072, .058)
-        _limb(bm, p(-.012, .148, .250), p(-.015, .150, .080), .057, .052)
-        _limb(bm, p(-.040, .148, .050), p(.120, .168, .045), .049, .046, flat=.85)
-        _limb(bm, p(.100, .165, .045), p(.165, .172, .040), .046, .036, flat=.8)
-    me = bpy.data.meshes.new("soldier_body")
-    bm.to_mesh(me)
-    bm.free()
-    ob = link(bpy.data.objects.new("soldier_body", me))
-    bpy.context.view_layer.objects.active = ob
-    for kind, props in (("REMESH", {"mode": "VOXEL", "voxel_size": .0095}), ("SMOOTH", {"factor": .6, "iterations": 7})):
-        mod = ob.modifiers.new(kind, kind)
-        for a, v in props.items():
-            setattr(mod, a, v)
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    me = ob.data
-    # Cloth folds: stretched noise, strongest near the joints, none on boots, gloves and head.
-    joints = [Vector(BONES[b][1]) for b in BONES if b.split("_")[0] in ("forearm", "shin", "thigh", "upperarm")]
-    for v in me.vertices:
-        c = v.co
-        if c.z < .22 or c.z > 1.5 or abs(c.y) > .57:
-            continue
-        near = max(math.exp(-((c - j).length / .11) ** 2) for j in joints)
-        q = Vector((c.x * 9, c.y * 9, c.z * 26))
-        fold = 1 - abs(noise(q + Vector((fractal(c * 6, 1, 2, 3) * 2,) * 3)))
-        v.co += v.normal * ((fold - .72) * (.007 + .016 * near))
-    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
-    me.materials.append(_camo())
-    me.materials.append(_plain("boot", (.022, .020, .016), .6))
-    me.materials.append(_plain("glove", (.030, .034, .022), .85))
-    me.materials.append(_plain("balaclava", (.014, .015, .013), .95))
-    for f in me.polygons:
-        c = f.center
-        f.material_index = 3 if c.z > 1.50 else 1 if c.z < .225 else 2 if abs(c.y) > .565 else 0
-    # Weights fall off with distance measured in bone radii.
-    co = np.empty(len(me.vertices) * 3, dtype=np.float32)
-    me.vertices.foreach_get("co", co)
-    co = co.reshape(-1, 3)
-    w = {}
-    for b, (_, h, t, r) in BONES.items():
-        w[b] = 1 / (_segment_distance(co, np.array(h), np.array(t)) / r + .05) ** 7
-        if b.endswith("_l"):
-            w[b] *= co[:, 1] > -.004
-        elif b.endswith("_r"):
-            w[b] *= co[:, 1] < .004
-    total = sum(w.values())
-    for b, x in w.items():
-        g = ob.vertex_groups.new(name=b)
-        x = x / total
-        for i in np.nonzero(x > .01)[0]:
-            g.add([int(i)], float(x[i]), "REPLACE")
-    return me, ob
+# Gear that bends between two bones. Everything else is rigid on the bone in its name.
+SKINNED = {"hose": _hose_weights}
+for _part in ("boot_upper", "boot_facing", "boot_laces", "boot_eyelets"):
+    for _s in "lr":
+        SKINNED[f"{_part}_{_s}"] = _boot_weights(_s)
 
 
 _cache = {}  # first soldier of the scene; the others are linked copies
@@ -172,6 +53,10 @@ def _armature_data():
         e.head, e.tail = h, t
         if p:
             e.parent = arm.edit_bones[p]
+    for b, (p, h, t, _, curl) in FINGERS.items():
+        e = arm.edit_bones.new(b)
+        e.head, e.tail, e.parent = h, t, arm.edit_bones[p]
+        e.align_roll(-curl)   # a negative turn about local X closes the finger
     bpy.ops.object.mode_set(mode="OBJECT")
     return ob
 
@@ -182,7 +67,7 @@ class Soldier:
     def __init__(self, name="soldier", hide=()):
         if not _cache:
             arm = _armature_data()
-            _, body = _body_mesh()
+            body = body_mesh()
             gear = [o for o in import_glb(GEAR) if o.type == "MESH"]
             for o in gear:
                 mw = o.matrix_world.copy()
@@ -190,6 +75,10 @@ class Soldier:
                 o.data = o.data.copy()  # Sculta shares one mesh between mirrored parts
                 o.data.transform(mw)
                 o.matrix_world = Matrix()
+                finish(o)
+                weights = SKINNED.get(self._part(o)[1])
+                if weights:
+                    assign(o, weights(coords(o.data)))
             _cache.update(arm=arm, body=body, gear=gear)
             self.ob, self.body, parts = arm, body, gear
         else:
@@ -203,9 +92,14 @@ class Soldier:
         self.body.modifiers.new("arm", "ARMATURE").object = self.ob
         self.gear = {}
         for o in parts:
-            bone, part = o.name.split(".")[0].split("__")
+            bone, part = self._part(o)
             self.gear[part] = o
             o.hide_render = part in hide
+            if part in SKINNED:
+                o.parent = self.ob
+                o.modifiers.clear()
+                o.modifiers.new("arm", "ARMATURE").object = self.ob
+                continue
             o.parent, o.parent_type, o.parent_bone = self.ob, "BONE", bone
             b = self.ob.data.bones[bone]
             o.matrix_parent_inverse = (b.matrix_local @ Matrix.Translation((0, b.length, 0))).inverted()
@@ -214,9 +108,41 @@ class Soldier:
         for pb in self.ob.pose.bones:
             pb.rotation_mode = "QUATERNION"
         self._last = {}
+        self._hands = {}
 
-    def pose(self, frame=None, lean=(0, 0, 0), bend=(0, 0, 0), head=(0, 0, 0), lift=0.0, **limbs):
+    @staticmethod
+    def _part(o):
+        """Bone and part name of a gear object."""
+        return o.name.split(".")[0].split("__")
+
+    def _hand(self, side, shape, frame):
+        """Close or open one hand. Keyed only when the shape changes, since a hand has 15 finger bones."""
+        old, at = self._hands.get(side, (None, None))
+        moved = old is None or max(abs(a - b) for a, b in zip(old, shape)) > 1e-4
+        if moved and frame is not None and at is not None:
+            self._curl(side, old, at)
+        if moved:
+            self._curl(side, shape, frame)
+        self._hands[side] = (tuple(shape), frame)
+
+    def _curl(self, side, shape, frame):
+        fingers, thumb, spread = shape
+        for i in range(5):
+            for j, full in enumerate((38, 40, 55) if i == 0 else (72, 98, 62)):
+                angle = thumb * full if i == 0 else fingers * full * (1 + .07 * (i - 2) * (1 - fingers))
+                q = Quaternion((1, 0, 0), -math.radians(angle))
+                if i and j == 0:
+                    fan = (2.4 - i) * 5 * (spread - .25) * (1 if side == "l" else -1)
+                    q = Quaternion((0, 0, 1), math.radians(fan)) @ q
+                pb = self.ob.pose.bones[f"finger{i}{'abc'[j]}_{side}"]
+                pb.rotation_quaternion = q
+                if frame is not None:
+                    pb.keyframe_insert("rotation_quaternion", frame=frame)
+
+    def pose(self, frame=None, lean=(0, 0, 0), bend=(0, 0, 0), head=(0, 0, 0), lift=0.0,
+             fingers_l=RELAXED, fingers_r=RELAXED, **limbs):
         """lean/bend/head: degrees about X, Y, Z of the soldier's own axes, for pelvis, upper body and head.
+        fingers_l/fingers_r: FLAT, RELAXED, GRIP or any mix of them.
         limbs: bone name -> direction the bone points, for example thigh_l=(1, 0, -0.3)."""
         def rot(e):
             return (Quaternion((0, 0, 1), math.radians(e[2])) @ Quaternion((0, 1, 0), math.radians(e[1]))
@@ -248,6 +174,8 @@ class Soldier:
             pb.rotation_quaternion = local
             if frame is not None:
                 pb.keyframe_insert("rotation_quaternion", frame=frame)
+        self._hand("l", fingers_l, frame)
+        self._hand("r", fingers_r, frame)
         pb = self.ob.pose.bones["pelvis"]
         pb.location = bones["pelvis"].matrix_local.to_quaternion().inverted() @ Vector((0, 0, lift))
         if frame is not None:
@@ -300,7 +228,8 @@ def run(phase):
     return dict(lean=(0, 17, 0), bend=(0, 10, s * 9), head=(0, -18, 0), lift=-.05 + .035 * abs(c),
                 thigh_l=tl, shin_l=sl, foot_l=fl, thigh_r=tr, shin_r=sr, foot_r=fr,
                 upperarm_l=(-.6 * s - .1, .35, -1), forearm_l=(-.6 * s + .9, .1, -.55), hand_l=(-.6 * s + 1, 0, -.4),
-                upperarm_r=(.6 * s - .1, -.35, -1), forearm_r=(.6 * s + .9, -.1, -.55), hand_r=(.6 * s + 1, 0, -.4))
+                upperarm_r=(.6 * s - .1, -.35, -1), forearm_r=(.6 * s + .9, -.1, -.55), hand_r=(.6 * s + 1, 0, -.4),
+                fingers_l=(.65, .55, 0), fingers_r=(.65, .55, 0))
 
 
 def freefall(t=0.0):
@@ -311,7 +240,8 @@ def freefall(t=0.0):
                 upperarm_l=(-.42 + w, 1, .28), forearm_l=(-.50 + w, .35, 1), hand_l=(-.45, .15, 1),
                 upperarm_r=(-.42 + v, -1, .28), forearm_r=(-.50 + v, -.35, 1), hand_r=(-.45, -.15, 1),
                 thigh_l=(-.34 + v, .42, -1), shin_l=(-1.0 + w, .22, -.72), foot_l=(-.75, .1, -1),
-                thigh_r=(-.34 + w, -.42, -1), shin_r=(-1.0 + v, -.22, -.72), foot_r=(-.75, -.1, -1))
+                thigh_r=(-.34 + w, -.42, -1), shin_r=(-1.0 + v, -.22, -.72), foot_r=(-.75, -.1, -1),
+                fingers_l=FLAT, fingers_r=FLAT)
 
 
 def hang(t=0.0):
@@ -321,7 +251,8 @@ def hang(t=0.0):
                 upperarm_l=(.28, .55, .75), forearm_l=(.10, -.25, 1), hand_l=(.05, -.2, 1),
                 upperarm_r=(.28, -.55, .75), forearm_r=(.10, .25, 1), hand_r=(.05, .2, 1),
                 thigh_l=(.42 + w, .12, -1), shin_l=(-.10 + w, .02, -1), foot_l=(1, .1, -.8),
-                thigh_r=(.30 - w, -.12, -1), shin_r=(-.16 - w, -.02, -1), foot_r=(1, -.1, -.8))
+                thigh_r=(.30 - w, -.12, -1), shin_r=(-.16 - w, -.02, -1), foot_r=(1, -.1, -.8),
+                fingers_l=GRIP, fingers_r=GRIP)
 
 
 def blend(a, b, t):
@@ -331,6 +262,9 @@ def blend(a, b, t):
         x, y = a.get(k, b.get(k)), b.get(k, a.get(k))
         if k == "lift":
             out[k] = a.get(k, 0) * (1 - t) + b.get(k, 0) * t
+        elif k.startswith("fingers"):
+            x, y = a.get(k, RELAXED), b.get(k, RELAXED)
+            out[k] = tuple(p * (1 - t) + q * t for p, q in zip(x, y))
         elif k in ("lean", "bend", "head"):
             x, y = a.get(k, (0, 0, 0)), b.get(k, (0, 0, 0))
             out[k] = tuple(p * (1 - t) + q * t for p, q in zip(x, y))

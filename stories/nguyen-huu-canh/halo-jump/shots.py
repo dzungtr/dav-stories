@@ -322,7 +322,8 @@ def sh080(frames):
         """Height relative to the camera: falls in at first, then is snatched upward."""
         k = smoothstep((f - pull) / (full - pull))
         return c0 + Vector((1.5 * f / FPS, 0, 2.6 * k - 1.1 * max(0, f - full) / FPS))
-    grab = dict(S.freefall(0), upperarm_r=(.15, -1, -.35), forearm_r=(.95, .45, -.05), hand_r=(.9, .5, 0))
+    grab = dict(S.freefall(0), upperarm_r=(.15, -1, -.35), forearm_r=(.95, .45, -.05), hand_r=(.9, .5, 0),
+                fingers_r=S.GRIP)
     for f in range(1, frames + 1, 1):
         t = (f - 1) / FPS
         k = smoothstep((f - pull - 2) / 24)
