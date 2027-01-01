@@ -38,6 +38,10 @@ makes a scratch voice and other systems leave the lines silent.
 ```
 render.py                     renders the shots, then sound, titles and edit
 dav/                          Blender library: soldier, canopy, aircraft, night world
+  soldier.py                  rig, poses and the two outfits: "jump" (default) and "ground"
+  soldier_body.py             skeleton, face and hands
+  soldier_uniform.py          simulated cloth, pockets, collar, patch
+  soldier_look.py             camouflage, cloth, skin and worn gear surfaces
 assets/<name>/<name>.sculta   model source, with its generated .glb
 stories/<story>/<sequence>/
   timeline.py                 shot order, lengths, cues, dialogue

@@ -136,7 +136,7 @@ def sh030(frames):
         eye = lerp((1.3, .10, plane.floor + 1.80), (.0, 0, plane.floor + 1.74), smoothstep(u)) + shake(t, rough)
         return eye, Vector((-8, 0, plane.floor + 1.42)), .012 * math.sin(t * 1.3)
     animate_camera(cam, frames, path)
-    light("AREA", (.9, 0, plane.floor + 2.2), (1, .34, .22), 30, 1.2, target=(-2.5, 0, plane.floor + 1.1))
+    light("AREA", (.9, 0, plane.floor + 2.2), (1, .34, .22), 17, 1.2, target=(-2.5, 0, plane.floor + 1.1))
     W.streaks(((-15, -1.6, plane.floor), (-7, 1.6, plane.floor + 2.6)), (-1, .05, .1), 50, 5, frames, 30, 1.0, size=.004, strength=.22)
     return 0.7
 
@@ -177,7 +177,7 @@ def sh040(frames):
         eye = lerp((edge - 2.7, 2.0, fl + 1.15), (edge - 4.0, 2.5, fl + .60), k) + shake(t, .022)
         return eye, lerp((edge + 1.1, .0, fl + 1.12), (edge + .6, -.1, fl + .85), k)
     animate_camera(cam, frames, path)
-    light("AREA", (edge - 4, 3.5, fl + 3.5), (.45, .62, 1), 210, 1.5, target=(edge + .8, 0, fl + 1))
+    light("AREA", (edge - 4, 3.5, fl + 3.5), (.45, .62, 1), 130, 1.5, target=(edge + .8, 0, fl + 1))
     for y in (-1.0, 1.0):
         light("POINT", (edge + 2.6, y, fl + 2.1), (1, .08, .04), 70, .15)
     W.streaks(((edge - 6, -3, fl - 1), (edge + 1, 3, fl + 3)), (-1, .03, .08), 46, 6, frames, 34, 1.1, size=.004, strength=.20)
@@ -247,9 +247,9 @@ def sh060(frames):
     for f in (1, frames):
         key(rig, "location", f, centre((f - 1) / FPS), "LINEAR")
     light("AREA", (1.5, 2.5, -3.5), (1, .42, .14), 110, 3, parent=rig, target=(0, 0, 0))
-    light("AREA", (-3, -2, 3), (.50, .68, 1), 240, 2.5, parent=rig, target=(0, 0, 0))
-    light("AREA", (-3.4, -3.0, .6), (.62, .74, 1), 60, 1.6, parent=rig, target=(0, 0, 0))
-    light("AREA", (.5, -3.2, 2.2), (.60, .74, 1), 150, 1.0, parent=rig, target=(0, 0, 0))   # rim from behind
+    light("AREA", (-3, -2, 3), (.50, .68, 1), 105, 2.5, parent=rig, target=(0, 0, 0))
+    light("AREA", (-3.4, -3.0, .6), (.62, .74, 1), 30, 1.6, parent=rig, target=(0, 0, 0))
+    light("AREA", (.5, -3.2, 2.2), (.60, .74, 1), 85, 1.0, parent=rig, target=(0, 0, 0))   # rim from behind
     W.streaks(((-6, -6, -7), (6, 6, 7)), (0, 0, 1), 70, 4, frames, 38, .7, size=.004, strength=.10, parent=rig)
     return 0.4
 
@@ -359,7 +359,7 @@ def sh080(frames):
     animate_camera(cam, frames, path)
     light("AREA", c0 + Vector((2, -6, -8)), (1, .42, .14), 450, 6, target=c0 + Vector((0, 0, 3)))
     light("AREA", c0 + Vector((-9, -4, 12)), (.50, .68, 1), 1700, 6, target=c0 + Vector((0, 0, 4)))
-    light("AREA", c0 + Vector((2.5, 3.2, 3.6)), (.60, .74, 1), 900, 1.2, target=c0 + Vector((0, 0, 1)))   # rim from behind
+    light("AREA", c0 + Vector((2.5, 3.2, 3.6)), (.60, .74, 1), 330, 1.2, target=c0 + Vector((0, 0, 1)))   # rim from behind
     return 0.5
 
 

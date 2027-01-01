@@ -1,4 +1,4 @@
-"""Paratrooper: rig, gear and poses. Body mesh in soldier_body.py, gear in assets/paratrooper (Sculta)."""
+"""Airborne commando: rig, outfits and poses. Body in soldier_body.py, gear in assets/paratrooper (Sculta)."""
 import math
 
 import bpy
@@ -6,13 +6,16 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 from .core import ROOT, import_glb, link
-from .soldier_body import BONES, FINGERS, assign, body as body_mesh, coords
+from .soldier_body import BONES, FINGERS, PALMS, assign, body as body_mesh, coords
 from .soldier_look import finish
 
 GEAR = ROOT / "assets/paratrooper/paratrooper_gear.glb"
 
-# Hand shapes: curl of the fingers, curl of the thumb, spread. 0..1 each.
-FLAT, RELAXED, GRIP = (.05, .05, .7), (.34, .30, .25), (.95, .80, 0)
+# Where the wrists are when both hands hold the rifle of the ground outfit, in the rest pose.
+LEFT_WRIST, RIGHT_WRIST = (.311, .156, 1.199), (.300, -.138, .991)
+
+# Hand shapes: curl of the fingers, curl of the thumb, spread, share of the curl at the knuckles. 0..1 each.
+FLAT, RELAXED, GRIP = (.05, .05, .7, 1), (.34, .30, .25, 1), (.95, .80, 0, 1)
 
 
 def _ramp(x):
@@ -22,7 +25,7 @@ def _ramp(x):
 
 def _hose_weights(co):
     """The mask end follows the head and the lower end the chest."""
-    chest = _ramp((1.535 - co[:, 2]) / .20)
+    chest = _ramp((1.535 - co[:, 2]) / .18)
     return {"head": 1 - chest, "chest": chest}
 
 
@@ -40,7 +43,20 @@ for _part in ("boot_upper", "boot_facing", "boot_laces", "boot_eyelets"):
         SKINNED[f"{_part}_{_s}"] = _boot_weights(_s)
 
 
-_cache = {}  # first soldier of the scene; the others are linked copies
+# Gear worn in one outfit only. "jump" adds our parachute and oxygen gear; "ground" is the parade dress.
+OUTFITS = {
+    "jump": {"chest__container", "chest__flap_top", "chest__flap_low", "chest__pins", "chest__riser_l", "chest__riser_r",
+             "chest__strap", "chest__buckles", "chest__ring_l", "chest__ring_r", "chest__ripcord", "chest__hose", "chest__oxygen",
+             "pelvis__belt", "pelvis__buckle", "pelvis__pack", "pelvis__pack_flap", "pelvis__pack_strap_l", "pelvis__pack_strap_r",
+             "pelvis__rifle", "pelvis__optic", "pelvis__glass", "pelvis__sling",
+             "head__ear_l", "head__ear_r", "head__nvg_mount", "head__nvg", "head__visor", "head__visor_frame",
+             "head__mask", "head__mask_valve", "head__strap_l", "head__strap_r",
+             "forearm_l__altimeter", "forearm_l__altimeter_strap"},
+    "ground": {"chest__rifle", "chest__optic", "chest__glass", "chest__sling", "head__goggles", "head__goggles_lens",
+               "head__goggles_strap", "head__chin_strap"},
+}
+
+_cache = {}  # first soldier of each outfit in the scene; the others are linked copies
 
 
 def _armature_data():
@@ -64,11 +80,19 @@ def _armature_data():
 class Soldier:
     """One paratrooper. The armature object is the handle to place and animate."""
 
-    def __init__(self, name="soldier", hide=()):
-        if not _cache:
+    def __init__(self, name="soldier", hide=(), outfit="jump"):
+        """outfit: "jump" with parachute, oxygen and full gloves, or "ground" with open face and bare fingertips."""
+        first = _cache.get(outfit)
+        if not first:
             arm = _armature_data()
-            body = body_mesh()
-            gear = [o for o in import_glb(GEAR) if o.type == "MESH"]
+            body = body_mesh(outfit == "jump")
+            other = set().union(*(v for k, v in OUTFITS.items() if k != outfit))
+            gear = []
+            for o in import_glb(GEAR):
+                if o.type == "MESH" and o.name.split(".")[0] not in other:
+                    gear.append(o)
+                else:
+                    bpy.data.objects.remove(o)
             for o in gear:
                 mw = o.matrix_world.copy()
                 o.parent = None
@@ -79,13 +103,13 @@ class Soldier:
                 weights = SKINNED.get(self._part(o)[1])
                 if weights:
                     assign(o, weights(coords(o.data)))
-            _cache.update(arm=arm, body=body, gear=gear)
+            _cache[outfit] = dict(arm=arm, body=body, gear=gear)
             self.ob, self.body, parts = arm, body, gear
         else:
-            self.ob = link(_cache["arm"].copy())
+            self.ob = link(first["arm"].copy())
             self.ob.animation_data_clear()
-            self.body = link(_cache["body"].copy())
-            parts = [link(g.copy()) for g in _cache["gear"]]
+            self.body = link(first["body"].copy())
+            parts = [link(g.copy()) for g in first["gear"]]
             self.body.modifiers.clear()
         self.ob.name = name
         self.body.parent = self.ob
@@ -115,6 +139,14 @@ class Soldier:
         """Bone and part name of a gear object."""
         return o.name.split(".")[0].split("__")
 
+    @staticmethod
+    def _turn_palm(d, along, palm, face):
+        """Roll about the hand that brings the palm as near to the wanted direction as it can."""
+        along = Vector(along).normalized()
+        now, want = d @ palm, Vector(face)
+        now, want = now - along * now.dot(along), want - along * want.dot(along)
+        return Quaternion(along, math.atan2(now.cross(want).dot(along), now.dot(want)))
+
     def _hand(self, side, shape, frame):
         """Close or open one hand. Keyed only when the shape changes, since a hand has 15 finger bones."""
         old, at = self._hands.get(side, (None, None))
@@ -126,10 +158,12 @@ class Soldier:
         self._hands[side] = (tuple(shape), frame)
 
     def _curl(self, side, shape, frame):
-        fingers, thumb, spread = shape
+        fingers, thumb, spread, knuckles = shape
         for i in range(5):
             for j, full in enumerate((38, 40, 55) if i == 0 else (72, 98, 62)):
                 angle = thumb * full if i == 0 else fingers * full * (1 + .07 * (i - 2) * (1 - fingers))
+                if i and j == 0:
+                    angle *= knuckles
                 q = Quaternion((1, 0, 0), -math.radians(angle))
                 if i and j == 0:
                     fan = (2.4 - i) * 5 * (spread - .25) * (1 if side == "l" else -1)
@@ -140,9 +174,10 @@ class Soldier:
                     pb.keyframe_insert("rotation_quaternion", frame=frame)
 
     def pose(self, frame=None, lean=(0, 0, 0), bend=(0, 0, 0), head=(0, 0, 0), lift=0.0,
-             fingers_l=RELAXED, fingers_r=RELAXED, **limbs):
+             fingers_l=RELAXED, fingers_r=RELAXED, palm_l=None, palm_r=None, **limbs):
         """lean/bend/head: degrees about X, Y, Z of the soldier's own axes, for pelvis, upper body and head.
         fingers_l/fingers_r: FLAT, RELAXED, GRIP or any mix of them.
+        palm_l/palm_r: direction the palm faces, if it matters.
         limbs: bone name -> direction the bone points, for example thigh_l=(1, 0, -0.3)."""
         def rot(e):
             return (Quaternion((0, 0, 1), math.radians(e[2])) @ Quaternion((0, 1, 0), math.radians(e[1]))
@@ -161,6 +196,9 @@ class Soldier:
             elif b in limbs:
                 now = base @ (Vector(t) - Vector(h)).normalized()
                 d = now.rotation_difference(Vector(limbs[b]).normalized()) @ base
+                face = {"hand_l": palm_l, "hand_r": palm_r}.get(b)
+                if face:
+                    d = self._turn_palm(d, limbs[b], PALMS[b], face) @ d
             else:
                 d = base
             delta[b] = d
@@ -206,6 +244,32 @@ def stand(phase=0.0):
                 thigh_r=(-.02, -.09, -1), shin_r=(-.06, -.05, -1), foot_r=(1, -.12, -.3))
 
 
+def _reach(side, wrist, elbow):
+    """Arm directions that bring the wrist to a rest-pose point, with the elbow toward another direction."""
+    k = 1 if side == "l" else -1
+    (_, s, e, _), (_, _, w, _) = BONES[f"upperarm_{side}"], BONES[f"forearm_{side}"]
+    s, a, b = Vector(s), (Vector(e) - Vector(s)).length, (Vector(w) - Vector(e)).length
+    to = Vector(wrist) - s
+    n = min(to.length, (a + b) * .999)
+    to.normalize()
+    x = (a * a - b * b + n * n) / (2 * n)
+    out = Vector((elbow[0], elbow[1] * k, elbow[2]))
+    out = (out - to * out.dot(to)).normalized()
+    upper = to * x + out * math.sqrt(max(a * a - x * x, 0))
+    return tuple(upper), tuple(to * n - upper)
+
+
+def patrol(phase=0.0):
+    """Standing with the rifle slung across the chest, both hands on it. For the ground outfit."""
+    upper_l, fore_l = _reach("l", LEFT_WRIST, (-.30, .7, -.9))
+    upper_r, fore_r = _reach("r", RIGHT_WRIST, (-.45, .7, -.7))
+    out = stand(phase)
+    out.update(bend=(0, 0, 0), head=(0, 0, math.sin(phase) * 3), lift=-.006,
+               upperarm_l=upper_l, forearm_l=fore_l, hand_l=(0, -.59, .81), palm_l=(-1, 0, 0), fingers_l=(.80, .35, 0, .20),
+               upperarm_r=upper_r, forearm_r=fore_r, hand_r=(0, .81, .59), palm_r=(-1, 0, 0), fingers_r=(.95, .60, 0, .55))
+    return out
+
+
 def brace(phase=0.0):
     """Leaning toward the ramp edge, one leg forward."""
     a = math.sin(phase) * .04
@@ -229,7 +293,7 @@ def run(phase):
                 thigh_l=tl, shin_l=sl, foot_l=fl, thigh_r=tr, shin_r=sr, foot_r=fr,
                 upperarm_l=(-.6 * s - .1, .35, -1), forearm_l=(-.6 * s + .9, .1, -.55), hand_l=(-.6 * s + 1, 0, -.4),
                 upperarm_r=(.6 * s - .1, -.35, -1), forearm_r=(.6 * s + .9, -.1, -.55), hand_r=(.6 * s + 1, 0, -.4),
-                fingers_l=(.65, .55, 0), fingers_r=(.65, .55, 0))
+                fingers_l=(.65, .55, 0, 1), fingers_r=(.65, .55, 0, 1))
 
 
 def freefall(t=0.0):
@@ -265,6 +329,8 @@ def blend(a, b, t):
         elif k.startswith("fingers"):
             x, y = a.get(k, RELAXED), b.get(k, RELAXED)
             out[k] = tuple(p * (1 - t) + q * t for p, q in zip(x, y))
+        elif k.startswith("palm"):
+            out[k] = x if t < .5 else y
         elif k in ("lean", "bend", "head"):
             x, y = a.get(k, (0, 0, 0)), b.get(k, (0, 0, 0))
             out[k] = tuple(p * (1 - t) + q * t for p, q in zip(x, y))

@@ -47,44 +47,76 @@ def _dusty(n, vec, color, amount, dirt=(.070, .056, .038, 1)):
     return n.mix(mask, color, dirt), mask
 
 
-def camo():
-    """Four-colour woodland pattern in rest-pose space, so it sticks to the cloth."""
-    m, n = material("camo")
+def camo(name="camo", shift=(0, 0, 0)):
+    """Light grey cloth with mid-grey patches and thin charcoal slashes lying across the body."""
+    m, n = material(name)
     rest = _rest(n)
-    col = (.105, .135, .060, 1)
-    for i, (c, lim) in enumerate([((.052, .075, .032, 1), .52), ((.105, .066, .036, 1), .575), ((.016, .018, .014, 1), .625)]):
-        v = n.new("ShaderNodeVectorMath", {0: rest, 1: (i * 3.1, i * 1.7, i * 5.3)}, operation="ADD").outputs[0]
-        col = n.mix(n.remap(n.noise(v, 7.5 + i, 3.0), lim, lim + .012), col, c)
-    col, dust = _dusty(n, rest, col, .35)
-    _surface(n, col, n.math("MULTIPLY_ADD", dust, .1, .84), 0.0, (n.noise(rest, 70, 3.0), .0025), (_weave(n, rest, .0011), .00006))
+    pattern = n.new("ShaderNodeVectorMath", {0: rest, 1: shift}, operation="ADD").outputs[0]
+    bend = n.new("ShaderNodeTexNoise", {"Vector": pattern, "Scale": 6.0, "Detail": 2.0}).outputs["Color"]
+    warp = n.new("ShaderNodeVectorMath", {0: pattern, 1: _scaled(n, bend, .10)}, operation="ADD").outputs[0]
+
+    def field(offset, scale, stretch, detail):
+        v = n.new("ShaderNodeVectorMath", {0: _scaled(n, warp, stretch), 1: offset}, operation="ADD").outputs[0]
+        return n.noise(v, scale, detail, .5)
+    col = (.300, .288, .282, 1)
+    for offset, scale, stretch, lim, c in [((3.1, 1.7, 5.3), 9, (1, 1, 1.9), .525, (.150, .150, .160, 1)),
+                                           ((7.7, 4.1, 2.2), 11, (1, 1, 1.9), .60, (.420, .405, .395, 1))]:
+        col = n.mix(n.remap(field(offset, scale, stretch, 2.0), lim, lim + .010), col, c)
+    slash = n.remap(field((1.3, 8.8, 6.1), 10.5, (.95, .95, 3.0), 2.5), .600, .610)
+    col = n.mix(slash, col, (.022, .019, .020, 1))
+    col, dust = _dusty(n, rest, col, .12, (.26, .23, .19, 1))
+    _surface(n, col, n.math("MULTIPLY_ADD", dust, .1, .84), 0.0, (n.noise(rest, 70, 3.0), .0016), (_weave(n, rest, .0011), .00006))
     return m
 
 
-def cloth(name, color, rough):
+def skin():
+    """Colour comes from the painted vertices. Hands without paint get the plain tone."""
+    done = bpy.data.materials.get("skin")
+    if done:
+        return done
+    m, n = material("skin")
+    rest = _rest(n)
+    paint = n.new("ShaderNodeAttribute", attribute_name="paint")
+    col = n.mix(paint.outputs["Alpha"], (.47, .270, .168, 1), paint.outputs["Color"])
+    col = n.mix(n.math("MULTIPLY", n.remap(n.noise(rest, 60, 6.0, .7), .40, .70), .30), col, (.33, .15, .095, 1))
+    pores = n.noise(rest, 1100, 3.0, .7)
+    bump = n.new("ShaderNodeBump", {"Strength": .7, "Distance": .0005, "Height": pores})
+    bump = n.new("ShaderNodeBump", {"Strength": .5, "Distance": .0012, "Height": n.noise(rest, 160, 4.0), "Normal": bump.outputs[0]})
+    gloss = n.math("MULTIPLY_ADD", n.noise(rest, 90, 4.0), .24, .50)
+    n.out(n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": gloss, "Normal": bump.outputs[0],
+                                             "Specular IOR Level": .35, "Subsurface Weight": .06,
+                                             "Subsurface Radius": (.006, .002, .001), "Subsurface Scale": 1.0}).outputs[0])
+    return m
+
+
+def cloth(name, color, rough, dust=.08):
     m, n = material(name)
     rest = _rest(n)
-    col, _ = _dusty(n, rest, (*color, 1), .30)
+    col, _ = _dusty(n, rest, (*color, 1), dust)
     _surface(n, col, rough, 0.0, (n.noise(rest, 90, 3.0), .0012), (_weave(n, rest, .0011), .00006))
     return m
 
 
 # Gear: weave (pitch, depth), grain (scale, depth), dust, worn-edge colour and amount, roughness spread, bare metal.
 _GEAR = {
-    "webbing": dict(weave=(.0026, .0005), dust=.45, edge=(.27, .27, .17), wear=.22, spread=.10),
-    "pack": dict(weave=(.0034, .0007), grain=(55, .0025), dust=.55, edge=(.33, .32, .22), wear=.12, spread=.10),
-    "helmet": dict(grain=(420, .0004), dust=.35, edge=(.30, .31, .23), wear=.30, spread=.22),
+    "webbing": dict(weave=(.0026, .0005), dust=.15, edge=(.20, .21, .18), wear=.15, spread=.10),
+    "pack": dict(weave=(.0034, .0007), grain=(55, .0025), dust=.20, edge=(.24, .24, .21), wear=.12, spread=.10),
+    "strap": dict(weave=(.0022, .0004), dust=.20, edge=(.07, .07, .07), wear=.25, spread=.08),
+    "olive": dict(grain=(260, .0003), dust=.10, edge=(.14, .16, .09), wear=.35, spread=.15),
     "rubber": dict(grain=(260, .0003), dust=.28, edge=(.085, .085, .085), wear=.35, spread=.20),
     "leather": dict(grain=(150, .0007), dust=.30, edge=(.075, .066, .056), wear=.35, spread=.14),
     "sole": dict(grain=(120, .0008), dust=.80, edge=(.060, .055, .048), wear=.50, spread=.15),
     "laces": dict(weave=(.0016, .0003), dust=.25, edge=(.05, .05, .05), wear=.2, spread=.05),
     "steel": dict(grain=(300, .0001), dust=.25, edge=(.62, .63, .64), wear=.50, spread=.30),
-    "gunmetal": dict(grain=(500, .0001), dust=.15, edge=(.34, .34, .35), wear=.30, spread=.18, metal=.9),
+    "gunmetal": dict(grain=(500, .0001), dust=.05, edge=(.20, .20, .21), wear=.16, spread=.12, metal=.9),
 }
 
 
 def gear_material(old):
     """Replace a flat Sculta colour by a surface with weave or grain, dust, worn edges and uneven gloss."""
     name = old.name.split(".")[0]
+    if name == "camo":
+        return bpy.data.materials.get("camo_kit") or camo("camo_kit", (2.9, 6.3, 4.4))   # cut from another part of the roll
     look = _GEAR.get(name)
     if not look:
         return old
