@@ -1,0 +1,326 @@
+# C-130J Super Hercules (standard length). External-appearance and cargo-bay film model.
+# Units metres, Z up, nose +X, left wing +Y. Origin: centre of the circular fuselage section
+# at the wing quarter chord. Gear up. Ramp and aft door are modelled closed; see SPEC.md for the rig.
+
+# Fuselage stations, tail to nose: (x, half width, top z, bottom z, widest z, lower-corner squareness).
+_fus = [
+ (-17.34,0.03,2.08,2.05,2.065,0),
+ (-17.2,0.33,2.13,2,2.06,0),
+ (-16.9,0.55,2.15,1.97,2.06,0.05),
+ (-16.1,0.79,2.16,1.92,2.03,0.15),
+ (-15.2,0.992,2.156,1.754,1.948,0.233),
+ (-14.35,1.17,2.15,1.56,1.84,0.3),
+ (-13.6,1.343,2.143,1.431,1.738,0.349),
+ (-13,1.48,2.14,1.34,1.64,0.4),
+ (-12.45,1.6,2.14,1.27,1.52,0.5),
+ (-11.86,1.74,2.14,1.02,1.34,0.55),
+ (-11.2,1.852,2.14,0.741,1.122,0.583),
+ (-10.5,1.95,2.14,0.445,0.88,0.6),
+ (-10,2.019,2.14,0.234,0.696,0.6),
+ (-9.4,2.08,2.14,-0.02,0.48,0.6),
+ (-8.8,2.107,2.14,-0.282,0.269,0.611),
+ (-8.3,2.12,2.14,-0.5,0.14,0.62),
+ (-7.6,2.131,2.14,-0.801,0.037,0.608),
+ (-7,2.138,2.14,-1.054,-0.026,0.584),
+ (-6.4,2.14,2.14,-1.29,-0.05,0.55),
+ (-5.8,2.14,2.14,-1.514,-0.038,0.484),
+ (-5.27,2.14,2.14,-1.68,-0.02,0.4),
+ (-5,2.14,2.14,-1.747,-0.009,0.347),
+ (-4.67,2.14,2.14,-1.81,0,0.28),
+ (-4.1,2.14,2.14,-1.87,0,0.2),
+ (-1,2.14,2.14,-1.87,0,0.2),
+ (2,2.14,2.14,-1.87,0,0.2),
+ (4.5,2.14,2.14,-1.87,0,0.2),
+ (7.14,2.14,2.14,-1.87,0,0.2),
+ (7.6,2.121,2.129,-1.87,0,0.154),
+ (8.17,2.065,2.095,-1.87,0,0.097),
+ (8.6,1.98,2.045,-1.85,-0.04,0.054),
+ (9.08,1.85,1.98,-1.81,-0.09,0.006),
+ (9.4,1.75,1.908,-1.772,-0.124,0),
+ (9.74,1.635,1.8,-1.72,-0.16,0),
+ (10.14,1.485,1.6,-1.64,-0.2,0),
+ (10.3,1.416,1.472,-1.599,-0.22,0),
+ (10.47,1.34,1.305,-1.55,-0.24,0),
+ (10.65,1.26,1.103,-1.493,-0.255,0),
+ (10.84,1.175,0.88,-1.43,-0.27,0),
+ (11.02,1.094,0.67,-1.371,-0.284,0),
+ (11.2,1.01,0.5,-1.31,-0.3,0),
+ (11.39,0.917,0.405,-1.24,-0.32,0),
+ (11.55,0.843,0.351,-1.174,-0.33,0),
+ (11.72,0.765,0.3,-1.1,-0.34,0),
+ (11.94,0.66,0.23,-1,-0.36,0),
+ (12.16,0.557,0.12,-0.9,-0.37,0),
+ (12.34,0.37,-0.05,-0.74,-0.38,0),
+ (12.39,0.276,-0.115,-0.659,-0.38,0),
+ (12.42,0.19,-0.18,-0.58,-0.38,0),
+ (12.45,0.03,-0.35,-0.41,-0.38,0)]
+_u = [(cos(2*pi*i/48), sin(2*pi*i/48), 1/(abs(cos(2*pi*i/48)) if abs(cos(2*pi*i/48)) > abs(sin(2*pi*i/48)) else abs(sin(2*pi*i/48)))) for i in range(48)]
+def _hull(d, tab, q) = loft([(x, [(-(zc+(zt-d-zc)*s*(1-k*q+k*q*g)), (hw-d)*c*(1-k*q+k*q*g)) if s >= 0 else (-(zc+(zc-zb-d)*s*(1-k+k*g)), (hw-d)*c*(1-k+k*g)) for (c,s,g) in _u]) for (x,hw,zt,zb,zc,k) in tab]) | rot(0,90,0)
+
+# ---- paint and materials ----
+def _green(m) = m | mat("camo_green", color=(0.22,0.30,0.13), metallic=0, roughness=0.78)
+def _dark(m) = m | mat("camo_dark_green", color=(0.10,0.155,0.075), metallic=0, roughness=0.78)
+def _brown(m) = m | mat("camo_brown", color=(0.15,0.125,0.085), metallic=0, roughness=0.78)
+def _black(m) = m | mat("radome_black", color=(0.025,0.027,0.03), metallic=0, roughness=0.55)
+def _line(m) = m | mat("panel_line", color=(0.07,0.09,0.05), metallic=0, roughness=0.85)
+def _glass(m) = m | mat("cockpit_glass", color=(0.02,0.035,0.045), metallic=0.2, roughness=0.08)
+def _red(m) = m | mat("insignia_red", color=(0.70,0.02,0.015), metallic=0, roughness=0.6)
+def _yellow(m) = m | mat("insignia_yellow", color=(0.95,0.66,0.03), metallic=0, roughness=0.6)
+def _steel(m) = m | mat("bare_steel", color=(0.42,0.43,0.44), metallic=0.85, roughness=0.38)
+def _exh(m) = m | mat("exhaust", color=(0.05,0.045,0.04), metallic=0.6, roughness=0.6)
+def _liner(m) = m | mat("bay_liner", color=(0.15,0.165,0.155), metallic=0.05, roughness=0.8)
+def _frame(m) = m | mat("bay_frame", color=(0.27,0.30,0.27), metallic=0.25, roughness=0.55)
+def _floor(m) = m | mat("bay_floor", color=(0.075,0.08,0.085), metallic=0.25, roughness=0.7)
+def _rail(m) = m | mat("bay_rail", color=(0.38,0.39,0.40), metallic=0.8, roughness=0.4)
+def _web(m) = m | mat("seat_webbing_red", color=(0.42,0.025,0.02), metallic=0, roughness=0.85)
+def _seat(m) = m | mat("seat_fabric_red", color=(0.26,0.02,0.018), metallic=0, roughness=0.9)
+def _cable(m) = m | mat("cable_black", color=(0.03,0.03,0.032), metallic=0.1, roughness=0.6)
+def _equip(m) = m | mat("equipment_grey", color=(0.20,0.22,0.20), metallic=0.2, roughness=0.6)
+
+# ---- camouflage masks (side projection for body and fin, plan projection for wings) ----
+def _side(p) = extrude2d(fillet2d(p, r=0.45, segs=5), -4, 4, plane="xz")
+def _plan(p, s) = extrude2d(fillet2d([(x, s*y) for (x,y) in p], r=0.6, segs=5), 0.5, 4)
+_bb = [_side([(9.4,4),(9.0,1.3),(8.2,0.6),(8.6,-0.4),(7.9,-1.0),(7.27,-0.53),(6.83,0.74),(7.4,1.5),(7.2,4)]),
+ _side([(10.9,-0.5),(10.2,-0.7),(9.6,-1.2),(9.8,-3),(11.3,-3),(11.3,-1)]),
+ _side([(5.6,-3),(5.4,-1.2),(4.6,-0.6),(4.9,0.3),(4.1,0.9),(3.3,0.2),(3.6,-0.8),(2.8,-1.4),(2.9,-3)]),
+ _side([(3.5,4),(3.2,1.7),(2.4,1.3),(1.6,1.7),(1.5,4)]),
+ _side([(-4.4,4),(-4.6,1.5),(-5.6,1.0),(-5.3,-0.3),(-4.4,-0.9),(-4.6,-3),(-6.9,-3),(-6.6,-0.6),(-6.1,0.2),(-6.6,1.3),(-6.2,4)]),
+ _side([(-9.6,4),(-9.2,1.5),(-10.2,0.9),(-9.9,-0.5),(-11.8,-0.5),(-11.5,1.2),(-12.2,1.7),(-11.9,4)])]
+_bd = [_side([(6.7,4),(6.3,1.5),(5.5,1.0),(4.9,1.6),(4.6,4)]),
+ _side([(8.0,-3),(7.6,-1.6),(6.6,-1.1),(6.2,-1.7),(6.0,-3)]),
+ _side([(-7.2,4),(-7.5,1.8),(-8.3,1.4),(-8.8,2.0),(-8.7,4)]),
+ _side([(-7.9,-3),(-8.0,-0.7),(-8.7,0.1),(-9.3,-0.1),(-9.5,-3)]),
+ _side([(-13.2,4),(-13.5,1),(-15,1),(-14.6,4)])]
+_fb = [_side([(-9.5,1),(-11.2,3.1),(-12.6,3.0),(-13.4,4.0),(-12.3,5.1),(-11.4,5.0),(-9,5)]),
+ _side([(-12.0,7.9),(-13.6,7.7),(-14.4,8.3),(-15.9,7.8),(-17,10),(-12,11)]),
+ _side([(-14.6,1),(-14.9,3.2),(-15.7,4.1),(-18,3.9),(-18,1)])]
+_fd = [_side([(-14.1,4.7),(-15.0,5.6),(-18,5.8),(-18,4.7),(-15.6,4.8)]), _side([(-11.5,5.9),(-12.7,6.0),(-13.0,7.1),(-12.4,7.4),(-11,7.3)])]
+_w1 = [(2,3),(0.2,3.6),(-0.8,2.9),(-2.2,3.8),(-5,3.4),(-5,6.4),(-2.4,6.1),(-1.2,7.2),(0.3,6.4),(2,6.6)]
+_w2 = [(2,11.6),(0.3,11.2),(-1,12.4),(-5,12),(-5,14.6),(-1.6,14.2),(-0.2,15.4),(2,14.8)]
+_w3 = [(2,8),(0,8.3),(-1.3,7.9),(-2,9.4),(-5,9),(-5,10.8),(-2.1,10.6),(-0.6,11),(2,9.8)]
+_w4 = [(2,16.8),(-0.4,17.2),(-1.2,16.6),(-5,17),(-5,18.6),(-1,18.4),(2,19)]
+_t1 = [(-10,2.6),(-13,3.0),(-14,2.4),(-18,3),(-18,5),(-14.4,4.6),(-13.2,5.4),(-10,5)]
+_wb = [_plan(p,s) for p in [_w1,_w2] for s in [1,-1]]
+_wd = [_plan(p,s) for p in [_w3,_w4] for s in [1,-1]]
+_tb = [_plan(_t1,s) for s in [1,-1]]
+
+# ---- fuselage ----
+_bay = [(x,a,b,c,d,e) for (x,a,b,c,d,e) in _fus if x > -12.9 and x < 7.2 and x != -1 and x != 2 and x != 4.5 and x != -5 and x != -5.8 and x != -7.6]
+_o = _hull(0, _fus, 0)
+_in05 = _hull(0.05, _bay, 0)
+_in10 = _hull(0.10, _bay, 0)
+_in18 = _hull(0.18, _bay, 0)
+# Ramp/door opening: side wedge x plan taper. The plugs cut out of it are the ramp and aft door.
+_wedge = extrude2d([(-5.27,-3),(-5.27,-1.24),(-8.3,-0.29),(-12.4,1.43),(-12.4,-3)], -3, 3, plane="xz")
+_open = _wedge | intersect(extrude2d([(-5,-1.54),(-8.3,-1.51),(-12.6,-1.11),(-12.6,1.11),(-8.3,1.51),(-5,1.54)], -4, 3))
+# Taller copy of the opening for the frames, whose webs stand proud of the door.
+_open2 = _open | add(_open | move(0,0,0.12)) | cut(box(1,6,6,at=(-4.77,0,0)))
+_plug = _o | intersect(_wedge) | intersect(extrude2d([(-5,-1.53),(-8.3,-1.5),(-12.39,-1.1),(-12.39,1.1),(-8.3,1.5),(-5,1.53)], -4, 3))
+
+def _xz(p, a, b) = extrude2d(p, a, b, plane="xz")
+# Window panes, traced from the side view and front view of the reference drawing.
+_wside = [[(10.23,1.283),(10.085,1.283),(9.953,1.488),(10.085,1.503)],
+ [(9.975,1.29),(9.785,1.268),(9.646,1.473),(9.829,1.488)],
+ [(9.63,1.283),(9.396,1.276),(9.396,1.466),(9.536,1.48)],
+ [(10.546,0.888),(10.349,0.83),(10.15,1.173),(10.29,1.217)],
+ [(10.239,0.851),(9.983,0.815),(9.785,1.159),(10.033,1.188)],
+ [(9.829,0.778),(9.536,0.763),(9.404,1.173),(9.697,1.173)],
+ [(10.985,0.5),(10.854,0.463),(10.744,0.705),(10.854,0.72)],
+ [(11.139,0.229),(10.978,0.192),(10.897,0.404),(11.036,0.419)],
+ [(10.6,0.338),(10.376,0.338),(10.376,-0.174),(10.6,-0.174)],
+ [(10.275,0.338),(10.01,0.338),(10.01,-0.174),(10.275,-0.174)]]
+_wfront = [[(-0.18,1.273),(0.18,1.273),(0.245,0.88),(-0.245,0.88)],
+ [(0.27,1.262),(0.633,1.174),(0.69,0.81),(0.345,0.88)],
+ [(-0.27,1.262),(-0.633,1.174),(-0.69,0.81),(-0.345,0.88)]]
+_panes = [_xz(p, 0.42, 3) for p in _wside] + [_xz(p, -3, -0.42) for p in _wside] + [extrude2d(p, 9.6, 12, plane="yz") for p in _wfront]
+def _port(x,z) = cyl(0.16, 6, segs=24, axis="y", at=(x,0,z))
+_ports = [_port(6.52,-0.55), _port(5.43,-0.55), _port(4.39,-0.55), _port(2.56,0.13), _port(-2.56,0.29), _port(-3.49,0.22), _port(-4.62,0.13)]
+_radome = _xz([(11.5,2),(11.38,-0.3),(11.55,-2),(13,-2),(13,2)], -2, 2)
+_skin = _o | cut(_in05) | cut(_open) | cut(_panes) | cut(_ports)
+skin_green = _green(_skin | cut(_radome) | cut(_bb) | cut(_bd)) | smooth(35) | group("airframe")
+skin_brown = _brown(_skin | cut(_radome) | intersect(_bb)) | smooth(35) | group("airframe")
+skin_dark = _dark(_skin | cut(_radome) | cut(_bb) | intersect(_bd)) | smooth(35) | group("airframe")
+radome = _black(_o | intersect(_radome)) | smooth(35) | group("airframe")
+cockpit_glass = _glass(_o | intersect(_panes)) | smooth(35) | group("cockpit")
+portholes = _glass(_o | scale(1,0.997,1) | cut(_in05) | intersect(_ports)) | smooth(35) | group("airframe")
+
+# Wing-to-fuselage fairing (hollow over the bay).
+_fair = _hull(0, [(-5.2,1.5,1.5,1.2,1.35,0.3),(-4.4,1.95,1.95,1.0,1.4,0.4),(-3.4,2.2,2.2,0.88,1.5,0.5),(-1.5,2.3,2.33,0.9,1.6,0.5),(1.0,2.3,2.36,0.95,1.6,0.5),(1.7,2.15,2.27,1.1,1.55,0.35),(2.3,1.95,2.1,1.2,1.5,0.15),(2.9,1.6,1.85,1.25,1.5,0)], 0.5) | cut(_in05)
+fairing = _green(_fair | cut(_bb)) | smooth(40) | group("airframe")
+fairing_brown = _brown(_fair | intersect(_bb)) | smooth(40) | group("airframe")
+
+# Landing-gear sponsons (gear up, doors closed).
+_sp = _hull(0, [(-4.06,0.6,-0.05,-1.45,-0.8,0.7),(-3.5,0.8,-0.02,-1.6,-0.8,0.7),(-2.23,0.94,0.10,-1.84,-0.85,0.65),(0.8,0.94,0.10,-1.84,-0.85,0.65),(1.8,0.93,0,-1.78,-0.87,0.55),(2.5,0.85,-0.2,-1.63,-0.9,0.45),(3.0,0.74,-0.5,-1.4,-0.95,0.35),(3.22,0.62,-0.72,-1.2,-0.97,0.2),(3.295,0.5,-0.88,-1.06,-0.97,0)], 1)
+_sps = [_sp | move(0,1.55,0) | cut(_in05), _sp | move(0,-1.55,0) | cut(_in05)]
+_sbl = [_side([(2.2,1),(1.9,-0.4),(0.9,-0.8),(0.5,-1.4),(-0.6,-1.2),(-0.9,-0.3),(-0.2,1)]), _side([(-2.0,-3),(-2.1,-1.3),(-2.9,-0.7),(-3.2,1),(-5,1),(-5,-3)])]
+sponsons = _green(_sps | cut(_sbl)) | smooth(35) | group("sponsons")
+sponsons_camo = _brown(_sps | intersect(_sbl)) | smooth(35) | group("sponsons")
+
+# ---- lifting surfaces: (station, x leading edge, chord, mid z or y, thickness ratio) ----
+_af = [(0.5+0.5*cos(pi*i/14), 1) for i in range(14)] + [(0.5-0.5*cos(pi*i/14), -1) for i in range(15)]
+_as = [(u, s*5*(0.2969*sqrt(u)-0.126*u-0.3516*u*u+0.2843*u*u*u-0.1015*u*u*u*u), 0.08*u*(1-u)) for (u,s) in _af]
+def _span(tab, g, m) = loft([(y, [(xl-c*u, -(z+c*(t+g)*h+c*m*k)) for (u,h,k) in _as]) for (y,xl,c,z,t) in tab]) | rot(-90,0,0)
+def _up(tab, g) = loft([(z, [(xl-c*u, c*(t+g)*h) for (u,h,k) in _as]) for (z,xl,c,t) in tab])
+_wr = [(0,1.23,4.92,1.86,0.172),(5.68,1.23,4.92,1.86,0.172),(10.2,1.04,4.18,2.05,0.155),(15,0.84,3.40,2.25,0.135),(19.8,0.64,2.63,2.45,0.12),(20.08,0.55,2.44,2.46,0.095),(20.205,0.3,1.95,2.47,0.03)]
+_wtab = [(-_wr[6-i][0],_wr[6-i][1],_wr[6-i][2],_wr[6-i][3],_wr[6-i][4]) for i in range(6)] + _wr
+_wing = _span(_wtab, 0, 0.5)
+wing_green = _green(_wing | cut(_wb) | cut(_wd)) | smooth(35) | group("wing")
+wing_brown = _brown(_wing | intersect(_wb)) | smooth(35) | group("wing")
+wing_dark = _dark(_wing | intersect(_wd)) | smooth(35) | group("wing")
+# Flap/aileron hinge lines and gaps, as a thin dark shell on the wing surface.
+_wcuts = [extrude2d([(-2.22,s*2.4),(-2.25,s*2.4),(-2.25,s*5.68),(-1.91,s*12.6),(-1.88,s*12.6),(-2.22,s*5.68)],0.5,4) for s in [1,-1]] + [extrude2d([(-1.72,s*12.6),(-1.75,s*12.6),(-1.28,s*19.7),(-1.25,s*19.7)],0.5,4) for s in [1,-1]] + [box(3,0.035,4,at=(-3.3,s*y,2)) for s in [1,-1] for y in [2.4,5.68,12.6,19.7]]
+wing_lines = _line(_span(_wtab, 0.0022, 0.5) | intersect(_wcuts) | cut(_wing)) | group("wing")
+
+_ft = [(1.95,-9.97,6.53,0.12),(3.6,-10.82,5.42,0.12),(6.2,-12.17,3.63,0.115),(8.6,-13.42,1.98,0.11),(9.0,-13.72,1.62,0.10),(9.22,-14.05,1.2,0.08),(9.32,-14.4,0.72,0.05)]
+_dt = [(1.9,-4.6,8.5,0.085),(2.16,-5.4,7.9,0.085),(2.6,-7.6,5.9,0.095),(3.0,-9.6,4.1,0.12),(3.2,-10.3,3.5,0.12),(3.45,-10.68,3.2,0.11),(3.8,-10.94,3.0,0.10)]
+_finp = _up(_ft, 0) | add(_up(_dt, 0))
+fin_green = _green(_finp | cut(_fb) | cut(_fd)) | smooth(35) | group("tail")
+fin_brown = _brown(_finp | intersect(_fb)) | smooth(35) | group("tail")
+fin_dark = _dark(_finp | intersect(_fd)) | smooth(35) | group("tail")
+_fin2 = _up(_ft, 0.003)
+fin_lines = _line(_fin2 | intersect([_xz([(-15.0,2.3),(-15.03,2.3),(-14.72,8.75),(-14.69,8.75)],-2,2), box(1.5,2,0.03,at=(-15.4,0,8.75)), box(1.2,2,0.025,at=(-15.6,0,4.6))]) | cut(_finp)) | group("tail")
+fin_boot = _black(_fin2 | intersect(_xz([(-10.3,3.3),(-10.9,3.3),(-12.0,3.3),(-11.55,4.1),(-11.0,4.1)],-2,2)) | cut(box(9,0.06,9,at=(-11,0,4))) | cut(_finp)) | group("tail")
+
+_tt = [(0.45,-11.65,4.4,2.0,0.125),(1.6,-11.9,4.02,2.0,0.125),(7.5,-13.12,1.92,2.0,0.11),(7.8,-13.25,1.74,2.0,0.10),(7.97,-13.5,1.42,2.0,0.08),(8.025,-13.8,1.05,2.0,0.04)]
+_tr = _span(_tt, 0, -0.2)
+_tail = union([_tr, _tr | scale(1,-1,1)])
+tailplane_green = _green(_tail | cut(_tb)) | smooth(35) | group("tail")
+tailplane_brown = _brown(_tail | intersect(_tb)) | smooth(35) | group("tail")
+_tl = _span(_tt, 0.003, -0.2)
+tailplane_lines = _line(union([_tl, _tl | scale(1,-1,1)]) | intersect([extrude2d([(-14.6,s*1.3),(-14.63,s*1.3),(-14.33,s*7.5),(-14.3,s*7.5)],0.5,4) for s in [1,-1]]) | cut(_tail)) | group("tail")
+
+# ---- nacelles: one prototype about the propeller axis, placed four times ----
+_hub = [(3.51,10.16,1.68),(3.51,5.13,1.47),(3.51,-5.13,1.47),(3.51,-10.16,1.68)]
+_at = [(0,y,z) for (x,y,z) in _hub]
+_nac = _hull(0, [(-1.40,0.12,0.16,-0.06,0.05,0),(-0.88,0.30,0.3,-0.18,0.08,0.2),(-0.26,0.42,0.4,-0.38,0.05,0.3),(0.15,0.48,0.5,-0.55,0,0.4),(1.03,0.53,0.64,-0.79,0,0.45),(1.65,0.53,0.66,-0.89,0,0.5),(2.3,0.53,0.62,-0.90,0,0.5),(2.88,0.51,0.53,-0.84,0,0.5),(3.18,0.48,0.45,-0.76,0,0.5),(3.27,0.44,0.40,-0.69,0,0.5)], 0.6)
+_scoop = extrude2d(fillet2d([(-0.34,-0.47),(-0.2,-0.42),(0.2,-0.42),(0.34,-0.47),(0.30,-0.66),(-0.30,-0.66)], r=0.06, segs=3), 2.7, 3.6, plane="yz")
+_nb = [_side([(2.0,1.5),(1.8,0.2),(0.9,-0.1),(0.8,-2),(-0.3,-2),(-0.1,0.2),(0.3,1.5)])]
+_nh = _nac | cut(_scoop)
+nacelle_green = _green(union([_nh | cut(_nb) | move(x,y,z) for (x,y,z) in _at])) | smooth(35) | group("engines")
+nacelle_brown = _brown(union([_nh | intersect(_nb) | move(x,y,z) for (x,y,z) in _at])) | smooth(35) | group("engines")
+nacelle_intake = _black(union([_scoop | intersect(box(0.06,1,1,at=(2.75,0,-0.55))) | move(x,y,z) for (x,y,z) in _at])) | group("engines")
+_nl = _nac | scale(1,1.008,1.006) | intersect([box(0.02,3,3,at=(2.86,0,0)), box(0.02,3,3,at=(1.1,0,0)), box(1.76,3,0.018,at=(1.98,0,-0.12))]) | cut(_nac)
+nacelle_lines = _line(union([_nl | move(x,y,z) for (x,y,z) in _at])) | group("engines")
+_exp = pipe(0.20, 0.17, 0.7) | rot(0,84,0) | move(-1.15,0,-0.16)
+exhausts = _exh(union([_exp | move(x,y,z) for (x,y,z) in _at])) | smooth(35) | group("engines")
+
+# ---- propellers: (radius, chord, rake along rotation, pitch, thickness ratio), turning +X ----
+_bl = [(0.2,0.17,0,66,0.75),(0.38,0.20,0.01,62,0.5),(0.6,0.31,0.04,54,0.2),(0.9,0.42,0.06,46,0.11),(1.25,0.46,0.05,39,0.075),(1.55,0.43,0,34,0.06),(1.78,0.36,-0.07,31,0.05),(1.93,0.28,-0.14,29,0.045),(2.02,0.18,-0.21,28,0.045),(2.055,0.08,-0.26,28,0.05)]
+_ps = [(0.5+0.5*cos(pi*i/8), 1) for i in range(8)] + [(0.5-0.5*cos(pi*i/8), -1) for i in range(9)]
+_pt = [(u, s*5*(0.2969*sqrt(u)-0.126*u-0.3516*u*u+0.2843*u*u*u-0.1000*u*u*u*u)) for (u,s) in _ps]
+_blade = loft([(r, [((0.42-u)*c*sin(b*pi/180)+c*t*h*cos(b*pi/180), -(0.42-u)*c*cos(b*pi/180)+c*t*h*sin(b*pi/180)-w) for (u,h) in _pt]) for (r,c,w,b,t) in _bl])
+def _blk(m) = m | mat("prop_black", color=(0.022,0.023,0.026), metallic=0.1, roughness=0.42)
+_cutr = box(1.5,1.5,0.1,at=(0,0,1.83))
+_bt = add(_blk(_blade | cut(_cutr)), _blade | intersect(_cutr) | mat("prop_tip_grey", color=(0.45,0.46,0.46), metallic=0, roughness=0.6))
+_spin = _blk(revolve([(0,-0.21),(0.40,-0.21),(0.40,-0.1),(0.375,0.05),(0.33,0.19),(0.26,0.33),(0.17,0.46),(0.08,0.55),(0,0.59)], segs=40)) | rot(0,90,0)
+_prop = union([_bt | rot(60*i,0,0) for i in range(6)]) | add(_spin) | smooth(40)
+prop_1 = _prop | move(3.51,10.16,1.68) | pivot((3.51,10.16,1.68))
+prop_2 = _prop | rot(17,0,0) | move(3.51,5.13,1.47) | pivot((3.51,5.13,1.47))
+prop_3 = _prop | rot(41,0,0) | move(3.51,-5.13,1.47) | pivot((3.51,-5.13,1.47))
+prop_4 = _prop | rot(8,0,0) | move(3.51,-10.16,1.68) | pivot((3.51,-10.16,1.68))
+
+# ---- markings and surface detail ----
+def _star(x,z,r) = [(x+(r if i % 2 == 0 else 0.382*r)*sin(pi*i/5), z+(r if i % 2 == 0 else 0.382*r)*cos(pi*i/5)) for i in range(10)]
+def _dec(p, s) = _o | scale(1,s,1) | intersect([_xz(p,1.2,3), _xz(p,-3,-1.2)]) | cut(_o)
+_rx = -7.25
+_rz = 0.62
+_bar = [(_rx-1.15,_rz-0.17),(_rx+1.15,_rz-0.17),(_rx+1.15,_rz+0.17),(_rx-1.15,_rz+0.17)]
+_bar2 = [(_rx-1.19,_rz-0.21),(_rx+1.19,_rz-0.21),(_rx+1.19,_rz+0.21),(_rx-1.19,_rz+0.21)]
+roundel_border = _yellow(union([_dec(_bar2,1.002), _dec([(_rx+0.47*cos(pi*i/24),_rz+0.47*sin(pi*i/24)) for i in range(48)],1.003)])) | group("markings")
+roundel_red = _red(union([_dec(_bar,1.0045), _dec([(_rx+0.43*cos(pi*i/24),_rz+0.43*sin(pi*i/24)) for i in range(48)],1.0055)])) | group("markings")
+roundel_star = _yellow(_dec(_star(_rx,_rz-0.02,0.38),1.008)) | group("markings")
+fin_flag = _red(_up(_ft, 0.004) | intersect(box(1.5,3,1.0,at=(-14.0,0,6.7))) | cut(_finp)) | group("markings")
+fin_star = _yellow(_up(_ft, 0.008) | intersect(_xz(_star(-14.0,6.68,0.30),-2,2)) | cut(_finp)) | group("markings")
+
+def _ol(x0,x1,z0,z1) = _xz([(x0,z0),(x1,z0),(x1,z1),(x0,z1)],-3,3) | cut(_xz([(x0+0.025,z0+0.025),(x1-0.025,z0+0.025),(x1-0.025,z1-0.025),(x0+0.025,z1-0.025)],-4,4))
+panel_lines = _line(_o | scale(1,1.0018,1.0018) | intersect(union([_ol(-5.06,-4.19,-1.35,0.38), _ol(3.24,3.94,-1.0,0.77), _ol(8.15,8.95,-1.45,0.05), _ol(2.26,2.86,-0.15,0.45)] + [box(0.02,6,6,at=(x,0,0)) for x in [9.08,7.14,5.4,-5.3,-6.9,-8.4,-10.2,-12.0,-13.6]])) | cut(_o) | cut(_open) | cut(_in05)) | group("airframe")
+gear_doors = _line(union([m | scale(1,1.002,1.003) for m in _sps]) | intersect(union([_ol(-2.1,0.75,-1.7,-0.95), _ol(1.1,2.1,-1.5,-0.75), box(0.02,6,6,at=(-2.25,0,0)), box(0.02,6,6,at=(0.85,0,0))])) | cut(_sps) | cut(_o)) | group("sponsons")
+antennas = _dark(union([box(0.30,0.03,0.34,at=(6.6,0,2.27)), box(0.26,0.03,0.30,at=(4.6,0,2.25)), box(0.30,0.03,0.30,at=(-6.4,0,2.2)), box(0.28,0.03,0.30,at=(6.0,0,-1.98)), box(0.28,0.03,0.30,at=(4.2,0,-1.98)), sphere(0.34,segs=24,rings=10,at=(7.6,0,2.0))])) | smooth(35) | group("airframe")
+pitots = _steel(union([tube([(10.9,s*1.12,-0.62),(10.95,s*1.32,-0.64),(11.35,s*1.33,-0.64)],r=0.018) for s in [1,-1]] + [tube([(10.75,s*1.18,-0.85),(10.8,s*1.36,-0.87),(11.2,s*1.37,-0.87)],r=0.018) for s in [1,-1]])) | smooth(40) | group("airframe")
+
+def _lamp(m, n, r, g, b, e) = m | mat(n, color=(r,g,b), metallic=0, roughness=0.2, emissive=(r*e,g*e,b*e)) | smooth(40)
+nav_left = _lamp(sphere(0.07,segs=16,rings=8) | scale(2.2,1,0.8) | move(0.50,20.06,2.47), "nav_red", 1.0,0.03,0.02,1) | pivot((0.50,20.06,2.47))
+nav_right = _lamp(sphere(0.07,segs=16,rings=8) | scale(2.2,1,0.8) | move(0.50,-20.06,2.47), "nav_green", 0.02,1.0,0.15,1) | pivot((0.50,-20.06,2.47))
+nav_tail = _lamp(sphere(0.06,segs=16,rings=8,at=(-17.2,0,2.14)), "nav_white", 1,1,0.95,1) | pivot((-17.2,0,2.14))
+beacon = _lamp(cyl(0.09,0.05,segs=20,at=(5.6,0,2.155)) | add(sphere(0.085,segs=20,rings=10,at=(5.6,0,2.18))), "beacon_red", 1.0,0.05,0.02,1) | pivot((5.6,0,2.18))
+
+# ---- ramp and aft cargo door, cut from the same hull so they close flush ----
+_ra = atan2(0.95,3.03)*180/pi
+def _closed(m) = m | rot(0,_ra,0) | move(-5.27,0,-1.25)
+_rb = _plug | intersect(box(3.015,6,6,at=(-6.7775,0,0)))
+_rd = _closed(_floor(box(3.12,2.94,0.03,at=(-1.60,0,0.0))) | add(_rail(union(
+ [box(3.10,0.035,0.05,at=(-1.60,s*y,0.035)) for s in [1,-1] for y in [0.30,0.46,0.92,1.08]] +
+ [box(3.10,0.06,0.10,at=(-1.60,s*1.43,0.05)) for s in [1,-1]] + [box(0.09,2.9,0.035,at=(-3.13,0,0.025)), box(0.07,2.9,0.03,at=(-0.06,0,0.022))] +
+ [cyl(0.035,0.125,segs=8,axis="y",at=(-0.15-0.2*i,y,0.045)) for i in range(15) for y in [-1.0,-0.38,0.38,1.0]]))) | add(_equip(union([box(0.03,2.8,0.025,at=(-0.5-0.5*i,0,0.022)) for i in range(6)]))))
+ramp = union([_green(_rb | cut(_bb) | cut(_bd)), _brown(_rb | intersect(_bb)), _dark(_rb | cut(_bb) | intersect(_bd))]) | add(_rd) | smooth(35) | group("rear_opening") | pivot((-5.27,0,-1.25))
+
+_db = _plug | intersect(box(4.08,6,6,at=(-10.35,0,0)))
+_da = atan2(1.72,4.1)*180/pi
+_dp = _liner(extrude2d([(0.02,-1.49),(0.02,1.49),(-4.42,1.09),(-4.42,-1.09)], 0.0, 0.015))
+_dd = _dp | add(_frame(union([box(0.06,2*(1.44-0.42*i/8),0.07,at=(-0.25-0.53*i,0,0.02)) for i in range(8)] + [box(4.3,0.05,0.06,at=(-2.22,s*y,0.02),rot=(0,0,0)) for s in [1,-1] for y in [0.35,0.95]]))) | rot(0,_da,0) | move(-8.3,0,-0.29)
+aft_door = union([_green(_db | cut(_bb) | cut(_bd)), _brown(_db | intersect(_bb)), _dark(_db | cut(_bb) | intersect(_bd))]) | add(_dd) | smooth(35) | group("rear_opening") | pivot((-12.4,0,1.35))
+
+# Telescopic ramp struts, modelled in the ramp-closed pose: barrel turns on the wall, rod turns on the ramp edge.
+_sx = -0.64264
+_sz = -0.76617
+def _bar1(y) = _equip(tube([(-6.6,y,0.90),(-6.6+1.35*_sx,y,0.90+1.35*_sz)],r=0.045)) | add(_rail(cyl(0.065,0.16,segs=16,axis="y",at=(-6.6,y,0.90)))) | smooth(40)
+def _rod1(y) = _rail(union([tube([(-7.7509,y,-0.4722),(-7.7509-1.35*_sx,y,-0.4722-1.35*_sz)],r=0.026), cyl(0.05,0.1,segs=16,axis="y",at=(-7.7509,y,-0.4722))])) | smooth(40)
+ramp_strut_l = _bar1(1.47) | group("rear_opening") | pivot((-6.6,1.47,0.90))
+ramp_strut_r = _bar1(-1.47) | group("rear_opening") | pivot((-6.6,-1.47,0.90))
+ramp_rod_l = _rod1(1.47) | group("rear_opening") | pivot((-7.7509,1.47,-0.4722))
+ramp_rod_r = _rod1(-1.47) | group("rear_opening") | pivot((-7.7509,-1.47,-0.4722))
+
+# ---- cargo bay ----
+_wbox = box(5.45,4,0.74,at=(-1.225,0,1.75))
+bay_liner = _liner(_in05 | cut(_in10) | intersect(box(19.5,6,6,at=(-2.7,0,0))) | cut(_open)) | smooth(35) | group("interior")
+_fx = [6.75-0.5*i for i in range(38)]
+bay_frames = _frame(_in10 | cut(_in18) | intersect([box(0.07,6,6,at=(x,0,0)) for x in _fx]) | cut(_open) | cut(_open2) | cut(box(0.5,3.02,0.24,at=(-8.3,0,1.34))) | cut(_wbox)) | smooth(35) | group("interior")
+bay_stringers = _frame(union([box(12.3,0.035,0.05,at=(0.9,1.99*cos(a*pi/180),1.99*sin(a*pi/180)),rot=(a-90,0,0)) for a in [-12,0,12,24,36,144,156,168,180,192]] + [box(5.6,0.035,0.05,at=(4.25,1.99*cos(a*pi/180),1.99*sin(a*pi/180)),rot=(a-90,0,0)) for a in [48,60,72,84,96,108,120,132]])) | group("interior")
+wing_box_lining = _liner(_wbox | intersect(_in10)) | group("interior")
+wing_box_ribs = _frame(union([box(0.06,2.85,0.05,at=(1.25-0.5*i,0,1.365)) for i in range(11)] + [box(5.3,0.05,0.04,at=(-1.225,y,1.365)) for y in [-1.2,-0.4,0.4,1.2]])) | group("interior")
+bulkhead_fwd = _liner(_in05 | intersect(box(0.08,6,6,at=(7.04,0,0)))) | group("interior")
+bulkhead_aft = _liner(_in05 | intersect(box(0.06,6,6,at=(-12.44,0,0)))) | group("interior")
+bulkhead_detail = _equip(union([box(0.05,0.8,1.85,at=(6.98,0.75,-0.30)), box(0.06,0.9,0.05,at=(6.97,0.75,0.65)), box(0.16,0.9,0.6,at=(6.93,-0.7,0.55)), box(0.14,0.7,0.5,at=(6.94,-0.75,-0.3)), box(0.05,2.9,0.06,at=(6.97,0,1.0)), box(0.05,0.07,2.6,at=(6.97,0.2,0.05))])) | group("interior")
+ramp_sill = _equip(_in05 | intersect(box(0.06,6,0.6,at=(-5.08,0,-1.56)))) | group("interior")
+
+cargo_floor = _floor(box(12.27,3.24,0.08,at=(0.865,0,-1.29))) | group("interior/floor")
+_ry = [-1.0,-0.38,0.38,1.0]
+floor_tracks = _rail(union([box(12.2,0.03,0.045,at=(0.87,y+d,-1.23)) for y in _ry for d in [-0.085,0.085]] + [box(12.2,0.06,0.10,at=(0.87,y,-1.20)) for y in [-1.43,1.43]])) | group("interior/floor")
+floor_rollers = _steel(union([cyl(0.033,0.13,segs=8,axis="y",at=(6.8-0.2*i,y,-1.225)) for i in range(60) for y in _ry])) | smooth(50) | group("interior/floor")
+floor_plates = _equip(union([box(0.025,2.8,0.012,at=(6.5-0.75*i,0,-1.246)) for i in range(16)] + [cyl(0.055,0.012,segs=12,at=(6.12-0.75*i,y,-1.245)) for i in range(15) for y in [-0.69,0.0,0.69]])) | group("interior/floor")
+floor_rings = _steel(union([pipe(0.04,0.026,0.014,segs=12) | move(6.12-0.75*i,y,-1.235) for i in range(15) for y in [-0.69,0.0,0.69]])) | group("interior/floor")
+
+# Sidewall troop seats: 20 places a side, clear of the paratroop doors.
+_sxs = [6.3-0.51*i for i in range(20)]
+seat_pans = _seat(union([box(0.47,0.44,0.03,at=(x,s*1.33,-0.80),rot=(s*4,0,0)) for x in _sxs for s in [1,-1]])) | group("interior/seats")
+seat_webbing = _web(union([box(0.045,0.014,1.06,at=(x+d,s*1.60,-0.24)) for x in _sxs for d in [-0.17,0,0.17] for s in [1,-1]] + [box(10.2,0.012,0.045,at=(1.455,s*1.588,-0.68+0.19*j)) for j in range(6) for s in [1,-1]])) | group("interior/seats")
+seat_frames = _rail(union([tube([(6.57,s*y,z),(-3.66,s*y,z)],r=0.02) for s in [1,-1] for (y,z) in [(1.10,-0.82),(1.58,-0.80),(1.60,0.31)]] + [tube([(6.55-1.02*i,s*1.10,-0.82),(6.55-1.02*i,s*1.14,-1.25)],r=0.014) for i in range(11) for s in [1,-1]] + [tube([(6.55-1.02*i,s*1.60,0.31),(6.55-1.02*i,s*1.86,0.42)],r=0.014) for i in range(11) for s in [1,-1]])) | smooth(50) | group("interior/seats")
+
+anchor_cables = _steel(union([tube([(6.95,y,0.98),(-7.3,y,0.98)],r=0.011) for y in [-1.30,-1.12,1.12,1.30]] + [box(0.05,0.34,0.06,at=(x,s*1.21,0.98)) for x in [6.9,3.25,-0.25,-3.75,-7.25] for s in [1,-1]] + [tube([(x,s*1.36,0.98),(x,s*1.62,1.07)],r=0.016) for x in [3.25,-0.25,-3.75,-7.25] for s in [1,-1]])) | smooth(50) | group("interior")
+bay_cables = _cable(union([tube([(6.9,s*y,z),(-5.0,s*y,z),(-7.8,s*y,z+0.03)],r=r) for s in [1,-1] for (y,z,r) in [(1.82,0.60,0.022),(1.80,0.67,0.016),(1.78,0.73,0.022),(1.875,0.42,0.014)]] + [tube([(6.9,y,1.72),(1.5,y,1.72)],r=0.02) for y in [-0.25,-0.18,0.2,0.27]] + [tube([(x,s*1.85,0.60),(x+0.05,s*1.89,0.1),(x,s*1.84,-0.5)],r=0.014) for x in [4.0,-1.6,-4.0,-6.0] for s in [1,-1]])) | smooth(50) | group("interior")
+bay_ducts = _equip(union([tube([(6.95,y,1.60),(1.45,y,1.60)],r=0.11) for y in [-0.72,0.72]] + [tube([(-3.9,y,1.71),(-7.0,y,1.71)],r=0.09) for y in [-0.72,0.72]] + [cyl(0.125,0.05,segs=20,axis="x",at=(x,y,1.60)) for x in [6.0,5.0,4.0,3.0,2.0] for y in [-0.72,0.72]])) | smooth(40) | group("interior")
+wall_boxes = _equip(union([box(0.5,0.16,0.36,at=(5.5,1.80,0.20)), box(0.34,0.16,0.44,at=(2.9,1.82,0.14)), box(0.6,0.14,0.30,at=(-0.7,1.83,0.12)), box(0.4,0.16,0.5,at=(-3.0,1.80,0.12)), box(0.5,0.16,0.36,at=(4.5,-1.80,0.20)), box(0.34,0.16,0.44,at=(1.9,-1.82,0.14)), box(0.6,0.14,0.30,at=(-1.4,-1.83,0.12)), box(0.4,0.16,0.5,at=(-3.2,-1.80,0.12)), box(0.45,0.2,0.9,at=(-5.5,1.76,-0.2)), box(0.45,0.2,0.9,at=(-5.5,-1.76,-0.2))]) | bevel(vertical,0.02)) | group("interior")
+extinguishers = _web(union([cyl(0.075,0.42,segs=20,at=(-3.95,s*1.70,-0.3)) | add(sphere(0.075,segs=20,rings=8,at=(-3.95,s*1.70,-0.09))) for s in [1,-1]])) | smooth(40) | group("interior")
+aft_truss = _frame(union([tube([(x,s*1.74,z),(x,s*1.72,0.95)],r=0.022) for (x,z) in [(-5.9,-0.95),(-6.8,-0.65),(-7.7,-0.35),(-8.6,0.0)] for s in [1,-1]] + [tube([(x,s*1.74,z),(x-0.9,s*1.72,0.95)],r=0.018) for (x,z) in [(-5.9,-0.95),(-6.8,-0.65),(-7.7,-0.35)] for s in [1,-1]] + [tube([(-5.4,s*1.72,0.95),(-9.0,s*1.70,0.95)],r=0.022) for s in [1,-1]])) | smooth(50) | group("interior")
+
+# Ceiling lamp strips, three forward and three aft on each side.
+_lx = [5.9,4.0,2.1,-0.4,-2.4,-4.5]
+lamp_housings = _equip(union([box(0.84,0.15,0.05,at=(x,s*1.50,1.16),rot=(s*-48,0,0)) for x in _lx for s in [1,-1]])) | group("interior")
+def _bl1(x,s) = box(0.76,0.09,0.03,at=(x,s*1.475,1.137),rot=(s*-48,0,0)) | mat("bay_lamp_red", color=(1.0,0.06,0.03), metallic=0, roughness=0.4, emissive=(1.0,0.05,0.02)) | group("bay_lamps") | pivot("center")
+bay_lamp_l1 = _bl1(5.9,1)
+bay_lamp_l2 = _bl1(4.0,1)
+bay_lamp_l3 = _bl1(2.1,1)
+bay_lamp_l4 = _bl1(-0.4,1)
+bay_lamp_l5 = _bl1(-2.4,1)
+bay_lamp_l6 = _bl1(-4.5,1)
+bay_lamp_r1 = _bl1(5.9,-1)
+bay_lamp_r2 = _bl1(4.0,-1)
+bay_lamp_r3 = _bl1(2.1,-1)
+bay_lamp_r4 = _bl1(-0.4,-1)
+bay_lamp_r5 = _bl1(-2.4,-1)
+bay_lamp_r6 = _bl1(-4.5,-1)
+
+# Jump-light header above the ramp opening: green bar over a matching red bar, both facing forward.
+jump_light_housing = _equip(union([box(0.10,2.1,0.42,at=(-5.36,0,1.36)), box(0.05,0.05,0.5,at=(-5.36,0.95,1.72)), box(0.05,0.05,0.5,at=(-5.36,-0.95,1.72))]) | intersect(_in10)) | group("interior")
+jump_light_green = box(0.05,1.9,0.15,at=(-5.30,0,1.455)) | mat("jump_green", color=(0.03,1.0,0.25), metallic=0, roughness=0.35, emissive=(0.02,1.0,0.2)) | pivot("center")
+jump_light_red = box(0.05,1.9,0.15,at=(-5.30,0,1.27)) | mat("jump_red", color=(1.0,0.04,0.02), metallic=0, roughness=0.35, emissive=(1.0,0.03,0.01)) | pivot("center")
