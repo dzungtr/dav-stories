@@ -133,7 +133,7 @@ def _card_material(name, kind):
     if kind == "glow":
         r = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", x, x),
                                   n.math("POWER", n.math("SUBTRACT", y, .5), 2.0)))
-        f = n.math("POWER", n.remap(r, .5, 0.0), 2.6)
+        f = n.math("POWER", n.remap(r, .5, 0.0), 6.0)
         flick = n.remap(n.noise(None, 1.0, 2.0, w=n.math("MULTIPLY", w, 5.0)), .3, .7, .65, 1.15)
         st = n.math("MULTIPLY", n.math("MULTIPLY", f, heat), flick)
         em = n.new("ShaderNodeEmission", {"Color": (1, .34, .07, 1), "Strength": st}).outputs[0]
@@ -200,7 +200,7 @@ def fire(x, y, size, eye, z=0.0, smoke=True, heat=14.0, lamp=True):
     flames = [(x + rng.normal(0, size * .30), y + rng.normal(0, size * .30), z,
                size * rng.uniform(.5, .9), size * rng.uniform(.7, 1.25), heat, 1) for _ in range(4)]
     cards("fire", flames, eye)
-    cards("glow", [(x, y, z + size * .5, size * 11, size * 11, heat * .026, 1)], eye)
+    cards("glow", [(x, y, z + size * .5, size * 15, size * 12, heat * .030, 1)], eye)
     if smoke:
         cards("smoke", [(x, y, z + size * .3, size * 7, size * 11, 1, .93)], eye)
     if lamp:
@@ -327,7 +327,7 @@ def tracers(origin, toward, count, seed, frames, speed=620.0, color=(1, .42, .10
 
 def explosion(x, y, size, frame, eye, z=0.0):
     """Flash and fireball that fade in about a second and a half."""
-    for kind, scale, peak, life in (("glow", 16, 2.6, 22), ("fire", 2.2, 30, 34)):
+    for kind, scale, peak, life in (("glow", 22, 3.2, 22), ("fire", 2.2, 30, 34)):
         ob = cards(kind, [(0, 0, 0, size * scale, size * scale, peak, 1)], Vector(eye) - Vector((x, y, z)))
         ob.location = (x, y, z)
         for f, s in ((frame - 1, .001), (frame + 1, .7), (frame + 5, 1.0), (frame + life, .001)):

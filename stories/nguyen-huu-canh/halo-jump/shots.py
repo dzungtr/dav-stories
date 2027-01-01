@@ -20,7 +20,7 @@ from dav.core import (FPS, animate_camera, camera, emission, empty, key, lerp, l
                       look_at, mesh_object, principled, reset, shake, smoothstep)
 
 # Burning targets around the airfield: x, y, size in metres.
-FIRES = [(-520, -395, 26), (820, -430, 38), (1250, 260, 22), (-1500, 420, 24), (-900, -900, 30), (380, 700, 20),
+FIRES = [(-520, -395, 26), (820, -430, 38), (1250, 260, 22), (-1500, 420, 24), (-760, 1050, 30), (380, 700, 20),
          (1900, -1100, 34), (-2300, -500, 26), (2600, 900, 28), (150, -1700, 30), (-300, 1250, 20)]
 
 # More of them for the high shot, where the whole city is in view.
