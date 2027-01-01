@@ -7,8 +7,10 @@ from mathutils import Vector
 from .core import FPS, ROOT, emission, empty, import_glb, light, material
 
 GLB = ROOT / "assets/c130j/c130j.glb"
-RAMP_OPEN = -25.0  # degrees about +Y, closed to level with the floor
-DOOR_OPEN = 75.0
+# Degrees about +Y from the closed pose. See the rig table in assets/c130j/SPEC.md.
+OPEN = {"ramp": -17.41, "aft_door": -22.0, "ramp_strut_l": -9.42, "ramp_strut_r": -9.42,
+        "ramp_rod_l": -9.42, "ramp_rod_r": -9.42}
+ROD_SLIDE = Vector((-.119, 0, -.778))  # the rods also slide out of their struts
 
 
 class Hercules:
@@ -45,25 +47,31 @@ class Hercules:
         return sum(box, Vector()) / 8
 
     def _lamps(self, mode):
-        red = emission("lamp_red", (1, .045, .02), 9)
+        red = emission("lamp_red", (1, .045, .02), 6)
         for name, o in self.parts.items():
-            if name.startswith("bay_lamp"):
+            if name.startswith("bay_lamp") and o.type == "MESH":
                 o.data.materials.clear()
                 o.data.materials.append(red)
         if mode:
             for x in (4.5, 1.8, -.9, -3.6):
                 for y in (-1.0, 1.0):
-                    light("POINT", (x, y, self.floor + 2.25), (1, .055, .025), 26, .18, self.root)
+                    light("POINT", (x, y, self.floor + 2.20), (1, .075, .035), 60, .18, self.root)
+
+        if mode:  # bounce light, so faces and cloth read under the red lamps
+            for x in (2.5, -2.5):
+                light("AREA", (x, 0, self.floor + 2.3), (1, .24, .14), 38, 2.2, self.root, target=(x, 0, self.floor))
 
     def open_ramp(self, first=None, last=None):
-        for name, deg in (("ramp", RAMP_OPEN), ("aft_door", DOOR_OPEN)):
+        for name, deg in OPEN.items():
             o = self.parts[name]
-            if first is None:
-                o.rotation_euler.y = math.radians(deg)
-                continue
-            for f, k in ((first, 0), (last, 1)):
+            closed = o.location.copy()
+            slide = ROD_SLIDE if "rod" in name else Vector()
+            for f, k in ((first, 0), (last, 1)) if first else ((None, 1),):
                 o.rotation_euler.y = math.radians(deg * k)
-                o.keyframe_insert("rotation_euler", index=1, frame=f)
+                o.location = closed + slide * k
+                if f:
+                    o.keyframe_insert("rotation_euler", index=1, frame=f)
+                    o.keyframe_insert("location", frame=f)
         bpy.context.view_layer.update()
 
     def ramp_edge(self):
@@ -74,7 +82,7 @@ class Hercules:
 
     def jump_light(self, green_frame=None, green=False):
         """Red until green_frame, then green."""
-        for name, color, power in (("jump_light_red", (1, .05, .02), 45), ("jump_light_green", (.05, 1, .28), 190)):
+        for name, color, power in (("jump_light_red", (1, .05, .02), 45), ("jump_light_green", (.05, 1, .28), 420)):
             o = self.parts[name]
             m, n = material(name + "_lamp")
             em = n.new("ShaderNodeEmission", {"Color": (*color, 1), "Strength": 0})
@@ -82,14 +90,16 @@ class Hercules:
             o.data.materials.clear()
             o.data.materials.append(m)
             c = self.centre(name)
-            lamp = light("POINT", c + Vector((.35, 0, -.28)), color, 0, .12, self.root)
+            # One lamp on each side of the panel: the bay and the ramp.
+            lamps = [light("POINT", c + Vector((dx, 0, -.28)), color, 0, .12, self.root) for dx in (.35, -1.6)]
             is_green = name.endswith("green")
             keys = [(1, is_green == green)] if green_frame is None else [(green_frame - 1, not is_green), (green_frame, is_green)]
             for f, on in keys:
                 em.inputs["Strength"].default_value = 14 if on else .05
                 em.inputs["Strength"].keyframe_insert("default_value", frame=f)
-                lamp.data.energy = power if on else 0
-                lamp.data.keyframe_insert("energy", frame=f)
+                for lamp in lamps:
+                    lamp.data.energy = power if on else 0
+                    lamp.data.keyframe_insert("energy", frame=f)
 
     def nav_lights(self, frames):
         for name, color, e in (("nav_left", (1, .03, .02), 60), ("nav_right", (.03, 1, .2), 60), ("nav_tail", (1, .95, .85), 30)):

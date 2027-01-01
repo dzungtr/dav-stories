@@ -70,8 +70,8 @@ def sh010(frames):
     return 0.0
 
 
-CLOUD_TOP = -2600          # relative to the aircraft
-GLOWS = [(-5200, -2600, 700), (-6400, -3600, 900), (-4300, -3900, 500), (-7600, 1500, 800), (-5600, 600, 600), (-3600, 1900, 450)]
+CLOUD_TOP = -1700          # relative to the aircraft
+GLOWS = [(-9000, -3000, 900), (-11000, -5200, 1300), (-7000, -6200, 700), (-12500, 500, 1100), (-8200, -900, 650), (-9500, 3600, 800)]
 
 
 def drifting_clouds(frames, speed=105, **kw):
@@ -94,8 +94,8 @@ def sh020(frames):
         plane.root.keyframe_insert("rotation_euler", frame=f)
     cam = camera(34)
     def path(t, u):
-        eye = lerp((27, 19, 7.5), (46, 31, 13.5), smoothstep(u)) + shake(t, .05)
-        return eye, lerp((1, 0, .5), (-3, -1, -1.0), u)
+        eye = lerp((27, 19, 4.6), (45, 30, 7.5), smoothstep(u)) + shake(t, .05)
+        return eye, lerp((1, 0, 1.6), (-3, -1, 1.2), u)
     animate_camera(cam, frames, path)
     light("SUN", (0, 0, 50), (1, .45, .18), .10, .3, target=(1.0, .8, 50.5), shadow=False)
     return 0.5
@@ -113,7 +113,7 @@ def sh030(frames):
     plane.jump_light(green=False)
     plane.open_ramp(49, 130)
     n = 0
-    for row in range(5):
+    for row in range(4):
         for side in (1, -1):
             s = S.Soldier("j%d" % n)
             for f in range(1, frames + 1, 6):
@@ -121,7 +121,7 @@ def sh030(frames):
                 pose = S.stand(t * 1.1 + n * 1.3)
                 pose["bend"] = (1.2 * math.sin(t * 1.7 + n), pose["bend"][1] + 2 * math.sin(t * 1.3 + n * 2), 0)
                 s.pose(f, **pose)
-            facing_aft(s, -.6 - row * 1.02 + .12 * ((n * 7) % 3 - 1), side * .62, plane.floor, turn=4 * ((n * 5) % 3 - 1))
+            facing_aft(s, -1.35 - row * .95 + .12 * ((n * 7) % 3 - 1), side * .62, plane.floor, turn=4 * ((n * 5) % 3 - 1))
             n += 1
     boss = S.Soldier("commander", hide=("rifle", "pack", "pack_strap_l", "pack_strap_r"))
     for f in range(1, frames + 1, 4):
@@ -129,13 +129,14 @@ def sh030(frames):
         wave = math.sin(f / FPS * 5) * .05
         point = dict(S.stand(f / FPS), upperarm_l=(.25, .55, .75), forearm_l=(.1 + wave, -.1, 1), hand_l=(.1 + wave, 0, 1))
         boss.pose(f, **S.blend(S.stand(f / FPS), point, up))
-    boss.place((-5.9, -.05, plane.floor), (0, 0, 0))
+    boss.place((-4.85, 0, plane.floor), (0, 0, 0))
     cam = camera(23)
     def path(t, u):
         rough = .006 + .020 * smoothstep((t - 2.2) / 2)
-        eye = lerp((2.6, .10, plane.floor + 1.78), (1.3, 0, plane.floor + 1.72), smoothstep(u)) + shake(t, rough)
+        eye = lerp((1.3, .10, plane.floor + 1.80), (.0, 0, plane.floor + 1.74), smoothstep(u)) + shake(t, rough)
         return eye, Vector((-8, 0, plane.floor + 1.42)), .012 * math.sin(t * 1.3)
     animate_camera(cam, frames, path)
+    light("AREA", (.9, 0, plane.floor + 2.2), (1, .34, .22), 30, 1.2, target=(-2.5, 0, plane.floor + 1.1))
     W.streaks(((-15, -1.6, plane.floor), (-7, 1.6, plane.floor + 2.6)), (-1, .05, .1), 50, 5, frames, 30, 1.0, size=.004, strength=.22)
     return 0.7
 
@@ -170,13 +171,15 @@ def sh040(frames):
     fl = plane.floor
     for i, (dx, y, delay) in enumerate([(.55, .70, 12), (1.0, -.55, 24), (2.0, .55, 42), (2.6, -.60, 56), (3.6, .60, 72), (4.3, -.55, 86)]):
         leap(S.Soldier("j%d" % i), GREEN_FRAME + delay, edge + dx, y, edge + .15, fl, frames)
-    cam = camera(27)
+    cam = camera(30)
     def path(t, u):
         k = smoothstep((t - 3.2) / 3.5)
-        eye = lerp((edge - 3.1, 1.95, fl + 1.15), (edge - 4.2, 2.5, fl + .55), k) + shake(t, .022)
+        eye = lerp((edge - 2.7, 2.0, fl + 1.15), (edge - 4.0, 2.5, fl + .60), k) + shake(t, .022)
         return eye, lerp((edge + 1.1, .0, fl + 1.12), (edge + .6, -.1, fl + .85), k)
     animate_camera(cam, frames, path)
-    light("AREA", (edge - 4, 3.5, fl + 3.5), (.45, .62, 1), 60, 1.5, target=(edge + .5, 0, fl + 1))
+    light("AREA", (edge - 4, 3.5, fl + 3.5), (.45, .62, 1), 210, 1.5, target=(edge + .8, 0, fl + 1))
+    for y in (-1.0, 1.0):
+        light("POINT", (edge + 2.6, y, fl + 2.1), (1, .08, .04), 70, .15)
     W.streaks(((edge - 6, -3, fl - 1), (edge + 1, 3, fl + 3)), (-1, .03, .08), 46, 6, frames, 34, 1.1, size=.004, strength=.20)
     return 0.6
 
@@ -191,16 +194,16 @@ def sh050(frames):
     edge, fl = plane.ramp_edge(), plane.floor
     for f in range(1, frames + 1, 4):
         t = (f - 1) / FPS
-        key(plane.root, "location", f, (5.5 * t + 2.6 * t * t, 0, 1.2 * t + .9 * t * t), "LINEAR")
+        key(plane.root, "location", f, (4.5 * t + 1.3 * t * t, 0, 1.2 * t + .9 * t * t), "LINEAR")
     for i, (age, y) in enumerate([(1.25, .5), (.85, -.5), (.45, .55), (.05, -.45), (-.55, .5), (-1.1, -.5)]):
         s = S.Soldier("j%d" % i)
         for f in range(1, frames + 1, 3):
             t = (f - 1) / FPS
             a = t + age
-            base = Vector((5.5 * min(t, -age) + 2.6 * min(t, -age) ** 2, 0, 0)) if age < 0 else Vector()
+            base = Vector((4.5 * min(t, -age) + 1.3 * min(t, -age) ** 2, 0, 0)) if age < 0 else Vector()
             if a < 0:
                 s.pose(f, **S.brace(i))
-                s.place(Vector((edge + .4 - a * 2.2, y, fl + 1.2 * t + .9 * t * t)) + Vector((5.5 * t + 2.6 * t * t, 0, 0)), (0, 0, 180), f)
+                s.place(Vector((edge + .4 - a * 2.2, y, fl + 1.2 * t + .9 * t * t)) + Vector((4.5 * t + 1.3 * t * t, 0, 0)), (0, 0, 180), f)
             else:
                 s.pose(f, **S.freefall(t + i))
                 s.place(base + Vector((edge - 2.2 * a - 1.3 * a * a, y * (1 + 1.5 * a), fl - 2.3 * a * a - .6 * a)),
@@ -210,8 +213,8 @@ def sh050(frames):
         eye = Vector((edge - 9.5 - 1.6 * t, 3.4 + .5 * t, fl - 6.5 - 3.6 * t)) + shake(t, .06)
         return eye, lerp((edge + 1.0, 0, fl - .9), (edge + 4.5, 0, fl - 1.0), smoothstep(u)), .10 * u
     animate_camera(cam, frames, path)
-    light("AREA", (edge - 12, 6, fl - 12), (1, .45, .18), 700, 6, target=(edge, 0, fl))
-    return 0.6
+    light("AREA", (edge - 12, 6, fl - 12), (1, .45, .18), 170, 6, target=(edge, 0, fl))
+    return 1.0
 
 
 def sh060(frames):
