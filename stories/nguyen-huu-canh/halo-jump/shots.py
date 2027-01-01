@@ -238,7 +238,7 @@ def sh060(frames):
     def path(t, u):
         a = math.radians(40 + 180 * smoothstep(u))
         up = 2.5 * (1 - smoothstep(u * 1.1)) + .30
-        r = 2.5 + 1.1 * smoothstep(u)
+        r = 2.1 + .7 * smoothstep(u)
         c = centre(t)
         eye = c + Vector((r * math.cos(a), r * math.sin(a), up)) + shake(t, .035)
         return eye, c + Vector((.1, 0, -.10 - .15 * u)), math.radians(6 * math.sin(t * .8))
@@ -247,8 +247,9 @@ def sh060(frames):
     for f in (1, frames):
         key(rig, "location", f, centre((f - 1) / FPS), "LINEAR")
     light("AREA", (1.5, 2.5, -3.5), (1, .42, .14), 110, 3, parent=rig, target=(0, 0, 0))
-    light("AREA", (-3, -2, 3), (.50, .68, 1), 170, 2.5, parent=rig, target=(0, 0, 0))
+    light("AREA", (-3, -2, 3), (.50, .68, 1), 240, 2.5, parent=rig, target=(0, 0, 0))
     light("AREA", (-3.4, -3.0, .6), (.62, .74, 1), 60, 1.6, parent=rig, target=(0, 0, 0))
+    light("AREA", (.5, -3.2, 2.2), (.60, .74, 1), 150, 1.0, parent=rig, target=(0, 0, 0))   # rim from behind
     W.streaks(((-6, -6, -7), (6, 6, 7)), (0, 0, 1), 70, 4, frames, 38, .7, size=.004, strength=.10, parent=rig)
     return 0.4
 
@@ -353,11 +354,12 @@ def sh080(frames):
     cam = camera(20)
     def path(t, u):
         k = smoothstep((u - .15) / .55)
-        eye = c0 + lerp((-2.4, -2.9, .9), (-7.5, -10.5, 7.2), k) + shake(t, .03 + .10 * math.exp(-abs(u - .36) * 14))
+        eye = c0 + lerp((-1.9, -2.3, .75), (-6.6, -9.2, 6.3), k) + shake(t, .03 + .10 * math.exp(-abs(u - .36) * 14))
         return eye, c0 + lerp((0, 0, .1), (1.4, 0, 4.0), k)
     animate_camera(cam, frames, path)
     light("AREA", c0 + Vector((2, -6, -8)), (1, .42, .14), 450, 6, target=c0 + Vector((0, 0, 3)))
     light("AREA", c0 + Vector((-9, -4, 12)), (.50, .68, 1), 1700, 6, target=c0 + Vector((0, 0, 4)))
+    light("AREA", c0 + Vector((2.5, 3.2, 3.6)), (.60, .74, 1), 900, 1.2, target=c0 + Vector((0, 0, 1)))   # rim from behind
     return 0.5
 
 
