@@ -46,16 +46,15 @@ def _haze(n, shader, start, full, color=HAZE, strength=1.0):
     return n.new("ShaderNodeMixShader", {0: fac, 1: shader, 2: fog.outputs[0]}).outputs[0]
 
 
-def _fbm(n, octaves, seed, billow=True, base=6, gain=.52):
-    """Value noise on an n by n grid, 0..1."""
+def _fbm(u, octaves, seed, billow=True, base=6, gain=.52):
+    """Value noise at every pair of the coordinates u (0..1), scaled to 0..1."""
+    n = len(u)
     rng = np.random.default_rng(seed)
     out, amp, total = np.zeros((n, n)), 1.0, 0.0
     for o in range(octaves):
         cells = base * 2 ** o
-        if cells > n:
-            break
         g = rng.random((cells + 3, cells + 3))
-        x = np.linspace(0, cells, n)
+        x = u * cells
         i = np.minimum(x.astype(int), cells - 1)
         f = x - i
         f = f * f * (3 - 2 * f)
@@ -63,7 +62,7 @@ def _fbm(n, octaves, seed, billow=True, base=6, gain=.52):
         rows1 = g[i + 1][:, i] * (1 - f)[None, :] + g[i + 1][:, i + 1] * f[None, :]
         v = rows * (1 - f)[:, None] + rows1 * f[:, None]
         if billow and o:
-            v = 1 - np.abs(2 * v - 1)
+            v = np.abs(2 * v - 1)  # round tops, creased valleys
         out += v * amp
         total += amp
         amp *= gain
@@ -71,14 +70,15 @@ def _fbm(n, octaves, seed, billow=True, base=6, gain=.52):
     return (out - out.min()) / (out.max() - out.min())
 
 
-def cloud_deck(z, size=16000, n=900, height=420, seed=3, cover=.42, glows=(), haze=(2500, 11000)):
+def cloud_deck(z, size=64000, n=1300, height=620, seed=3, cover=.40, glows=(), haze=(5000, 26000)):
     """A displaced sheet of cumulus. glows: (x, y, radius) spots lit orange from below."""
-    h = _fbm(n, 7, seed, base=9)
-    big = _fbm(n, 2, seed + 1, billow=False, base=7)
+    lin = np.linspace(-1, 1, n)
+    lin = np.sign(lin) * np.abs(lin) ** 1.9 * size / 2  # denser near the middle
+    u = lin / size + .5
+    h = _fbm(u, 6, seed, base=34, gain=.46)
+    big = _fbm(u, 2, seed + 1, billow=False, base=17)
     h = np.clip((h * .7 + big * .55) - cover, 0, None)
     h = (h / h.max()) ** .75
-    lin = np.linspace(-1, 1, n)
-    lin = np.sign(lin) * np.abs(lin) ** 1.5 * size / 2  # denser near the middle
     X, Y = np.meshgrid(lin, lin, indexing="ij")
     verts = np.stack([X, Y, z + h * height], -1).reshape(-1, 3)
     idx = np.arange(n * n).reshape(n, n)
@@ -103,14 +103,14 @@ def cloud_deck(z, size=16000, n=900, height=420, seed=3, cover=.42, glows=(), ha
     geo = nd.new("ShaderNodeNewGeometry")
     th = nd.new("ShaderNodeAttribute", attribute_name="thick").outputs["Fac"]
     g = nd.new("ShaderNodeAttribute", attribute_name="glow").outputs["Fac"]
-    fine = nd.noise(geo.outputs["Position"], .012, 6.0, .62)
-    bump = nd.new("ShaderNodeBump", {"Strength": .55, "Distance": 45.0, "Height": fine})
-    diff = nd.new("ShaderNodeBsdfDiffuse", {"Color": (.62, .68, .78, 1), "Normal": bump.outputs[0]})
+    fine = nd.noise(geo.outputs["Position"], .006, 5.0, .55)
+    bump = nd.new("ShaderNodeBump", {"Strength": .30, "Distance": 40.0, "Height": fine})
+    diff = nd.new("ShaderNodeBsdfDiffuse", {"Color": (.17, .20, .26, 1), "Normal": bump.outputs[0]})
     lit = nd.math("MULTIPLY", g, nd.remap(th, .75, .0, .15, 1.0))
     em = nd.new("ShaderNodeEmission", {"Color": (1, .33, .07, 1), "Strength": nd.math("MULTIPLY", lit, 1.1)})
     sh = nd.new("ShaderNodeAddShader", {0: diff.outputs[0], 1: em.outputs[0]}).outputs[0]
     sh = _haze(nd, sh, *haze)
-    alpha = nd.remap(nd.math("ADD", th, nd.math("MULTIPLY", fine, .10)), .07, .20)
+    alpha = nd.remap(nd.math("ADD", th, nd.math("MULTIPLY", fine, .10)), .05, .30)
     tr = nd.new("ShaderNodeBsdfTransparent")
     nd.out(nd.new("ShaderNodeMixShader", {0: alpha, 1: tr.outputs[0], 2: sh}).outputs[0])
     m.surface_render_method = "BLENDED"
