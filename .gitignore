@@ -1,0 +1,7 @@
+.worktrees/
+.DS_Store
+__pycache__/
+# Rendered output and generated scenes: rebuilt from code
+/out/
+*.blend
+*.blend1
