@@ -118,17 +118,16 @@ def sh030(frames):
             s = S.Soldier("j%d" % n)
             for f in range(1, frames + 1, 6):
                 t = f / FPS
-                pose = S.stand(t * 1.1 + n * 1.3)
-                pose["bend"] = (1.2 * math.sin(t * 1.7 + n), pose["bend"][1] + 2 * math.sin(t * 1.3 + n * 2), 0)
-                s.pose(f, **pose)
+                s.pose(f, **S.stand(t * 1.1 + n * 1.3, sway=(1.2 * math.sin(t * 1.7 + n), 2 * math.sin(t * 1.3 + n * 2), 0)))
             facing_aft(s, -1.35 - row * .95 + .12 * ((n * 7) % 3 - 1), side * .62, plane.floor, turn=4 * ((n * 5) % 3 - 1))
             n += 1
     boss = S.Soldier("commander", hide=("rifle", "pack", "pack_strap_l", "pack_strap_r"))
     for f in range(1, frames + 1, 4):
         up = smoothstep((f - 96) / 16)
         wave = math.sin(f / FPS * 5) * .05
-        point = dict(S.stand(f / FPS), upperarm_l=(.25, .55, .75), forearm_l=(.1 + wave, -.1, 1), hand_l=(.1 + wave, 0, 1))
-        boss.pose(f, **S.blend(S.stand(f / FPS), point, up))
+        easy = S.stand(f / FPS, pack=False)
+        point = dict(easy, upperarm_l=(.25, .55, .75), forearm_l=(.1 + wave, -.1, 1), hand_l=(.1 + wave, 0, 1))
+        boss.pose(f, **S.blend(easy, point, up))
     boss.place((-4.85, 0, plane.floor), (0, 0, 0))
     cam = camera(23)
     def path(t, u):
