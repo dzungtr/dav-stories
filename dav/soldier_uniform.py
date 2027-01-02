@@ -8,8 +8,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from .core import link, principled
-from .soldier_body import BONES, camo_cloth, fused, limb, rings
+from .soldier_body import camo_cloth, fused, limb, rings
 from .soldier_look import cloth
+from .soldier_rig import BONES
 
 _SHOULDER, _ELBOW, _WRIST = (Vector(BONES[b][i]) for b, i in (("upperarm_l", 1), ("forearm_l", 1), ("forearm_l", 2)))
 _UPPER, _LOWER = _ELBOW - _SHOULDER, _WRIST - _ELBOW
@@ -33,19 +34,17 @@ def _on_sleeve(c):
 
 # --- patterns ---------------------------------------------------------------
 
-def _wearer():
-    """Slim body for the cloth to fall on."""
+def _collider(wearer):
+    """The body from MPFB plus boots, for the cloth to fall on."""
     bm = bmesh.new()
-    rings(bm, [(.850, .100, .140), (.930, .124, .166), (1.02, .110, .148), (1.12, .112, .148), (1.24, .124, .168),
-               (1.35, .128, .186), (1.42, .112, .180), (1.465, .082, .120), (1.50, .058, .062)])
+    bm.from_mesh(wearer.data)
+    bpy.data.objects.remove(wearer)
+    bm.normal_update()
+    for v, n in [(v, v.normal.copy()) for v in bm.verts]:  # the jacket is cut for narrower shoulders
+        reach = min(max((abs(v.co.y) - .10) / .05, 0), 1) * min(max((v.co.z - 1.24) / .08, 0), 1)
+        v.co -= n * .014 * reach
     for k in (1, -1):
-        def p(x, y, z):
-            return (x, y * k, z)
-        limb(bm, p(0, .165, 1.405), p(0, .395, 1.215), .060, .046)
-        limb(bm, p(0, .395, 1.215), p(.020, .575, 1.010), .046, .032)
-        limb(bm, p(0, .098, .900), p(.015, .130, .500), .088, .060)
-        limb(bm, p(.015, .130, .500), p(-.012, .150, .290), .060, .050)
-        limb(bm, p(-.014, .150, .262), p(-.014, .150, .100), .066, .060)   # boot
+        limb(bm, (-.014, .150 * k, .262), (-.014, .150 * k, .100), .066, .060)
     ob = fused("wearer", bm, .012, .5, 2)
     ob.modifiers.new("collision", "COLLISION")
     ob.collision.thickness_outer = .003
@@ -226,13 +225,16 @@ class _Tailor:
         hit = self.tree.ray_cast(p + out * .15, -out, .40)
         return float("nan") if hit[0] is None else .15 - hit[3]
 
-    def pad(self, planes, lift, mat):
-        """Copy of the cloth between planes, raised. Each plane keeps the side its normal points to."""
+    def pad(self, planes, lift, mat, iron=0):
+        """Copy of the cloth between planes, raised. iron: rounds of smoothing, for stiff pads. Each plane keeps the side its normal points to."""
         bm = bmesh.new()
         bm.from_mesh(self.ob.data)
         for co, no in planes:
             bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=.0008, plane_co=co, plane_no=no,
                                    clear_inner=True)
+        for _ in range(iron):
+            bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=.5,
+                                  use_axis_x=True, use_axis_y=True, use_axis_z=True)
         bm.normal_update()
         for v, n in [(v, v.normal.copy()) for v in bm.verts]:
             v.co += n * lift
@@ -331,12 +333,12 @@ def _collar(t, mat, paint):
         sheet(.49 * s, .525 * s, .53, .92, 2, 8, .0042, paint["yellow"])
 
 
-def uniform(jump):
-    """Returns the separate parts. jump: sleeve pressed down under the altimeter strap."""
+def uniform(jump, wearer):
+    """Returns the separate parts. wearer: body under the cloth, used up here. jump: sleeve pressed down under the altimeter strap."""
     mat, black = camo_cloth(), bpy.data.materials.get("black_cloth") or cloth("black_cloth", (.013, .013, .014), .88)
     paint = {"red": principled("tab_red", (.62, .022, .016), .75), "yellow": principled("tab_yellow", (.85, .58, .045), .7),
              "field": principled("patch_green", (.010, .050, .040), .8)}
-    wearer = _wearer()
+    wearer = _collider(wearer)
     jacket, trousers = _drape([_jacket(), _trousers()])
     bpy.data.objects.remove(wearer)
     for v in jacket.data.vertices:
@@ -362,7 +364,7 @@ def uniform(jump):
         j.panel([_rect(.115, .120, cut=.012)], (.10, .105 * k, .895), (1, .45 * k, 0), (0, 0, 1), mat, lift=.004, puff=.008)   # hip pocket
         j.panel([_rect(.122, .046, 0, .046, cut=.010)], (.10, .105 * k, .895), (1, .45 * k, 0), (0, 0, 1), mat, lift=.011, puff=.004)
         e, along = _ELBOW * cuff, ((_UPPER.normalized() + _LOWER.normalized()) * cuff).normalized()
-        j.pad([(e - along * .070, along), (e + along * .085, -along), ((0, .26 * k, 0), (0, k, 0))], .0060, black)   # elbow pad
+        j.pad([(e - along * .070, along), (e + along * .085, -along), ((0, .26 * k, 0), (0, k, 0))], .0085, black, iron=14)   # elbow pad
     _shield_patch(j, paint)
     _collar(j, mat, paint)
 

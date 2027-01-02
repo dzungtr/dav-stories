@@ -1,4 +1,4 @@
-"""Airborne commando: rig, outfits and poses. Body in soldier_body.py, gear in assets/paratrooper (Sculta)."""
+"""Airborne commando: rig, outfits and poses. Skeleton in soldier_rig.py, body in soldier_body.py, gear in assets/paratrooper (Sculta)."""
 import math
 
 import bpy
@@ -6,13 +6,14 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 from .core import ROOT, import_glb, link
-from .soldier_body import BONES, FINGERS, PALMS, assign, body as body_mesh, coords
+from .soldier_body import assign, body as body_mesh, coords
 from .soldier_look import finish
+from .soldier_rig import BONES, FINGERS, PALMS
 
 GEAR = ROOT / "assets/paratrooper/paratrooper_gear.glb"
 
 # Where the wrists are when both hands hold the rifle of the ground outfit, in the rest pose.
-LEFT_WRIST, RIGHT_WRIST = (.311, .156, 1.199), (.300, -.138, .991)
+LEFT_WRIST, RIGHT_WRIST = (.314, .156, 1.199), (.296, -.143, .999)
 
 # Hand shapes: curl of the fingers, curl of the thumb, spread, share of the curl at the knuckles. 0..1 each.
 FLAT, RELAXED, GRIP = (.05, .05, .7, 1), (.34, .30, .25, 1), (.95, .80, 0, 1)
@@ -69,7 +70,7 @@ def _armature_data():
         e.head, e.tail = h, t
         if p:
             e.parent = arm.edit_bones[p]
-    for b, (p, h, t, _, curl) in FINGERS.items():
+    for b, (p, h, t, curl) in FINGERS.items():
         e = arm.edit_bones.new(b)
         e.head, e.tail, e.parent = h, t, arm.edit_bones[p]
         e.align_roll(-curl)   # a negative turn about local X closes the finger
@@ -265,7 +266,7 @@ def patrol(phase=0.0):
     upper_r, fore_r = _reach("r", RIGHT_WRIST, (-.45, .7, -.7))
     out = stand(phase)
     out.update(bend=(0, 0, 0), head=(0, 0, math.sin(phase) * 3), lift=-.006,
-               upperarm_l=upper_l, forearm_l=fore_l, hand_l=(0, -.59, .81), palm_l=(-1, 0, 0), fingers_l=(.80, .35, 0, .20),
+               upperarm_l=upper_l, forearm_l=fore_l, hand_l=(0, -.59, .81), palm_l=(-1, 0, 0), fingers_l=(.72, .35, 0, .22),
                upperarm_r=upper_r, forearm_r=fore_r, hand_r=(0, .81, .59), palm_r=(-1, 0, 0), fingers_r=(.95, .60, 0, .55))
     return out
 

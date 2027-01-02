@@ -69,23 +69,48 @@ def camo(name="camo", shift=(0, 0, 0)):
     return m
 
 
+SKIN = (.430, .240, .148)
+
+
+def paint(me, color, hair):
+    """Skin colour and density of short hair, per vertex."""
+    rgba = np.concatenate([np.asarray(color), np.ones((len(color), 1))], 1).astype(np.float32)
+    me.color_attributes.new("paint", "FLOAT_COLOR", "POINT").data.foreach_set("color", rgba.reshape(-1))
+    me.attributes.new("hair", "FLOAT", "POINT").data.foreach_set("value", np.asarray(hair, dtype=np.float32))
+
+
 def skin():
-    """Colour comes from the painted vertices. Hands without paint get the plain tone."""
+    """Colour and hair come from paint(). Pores, blotches and single hairs are added here."""
     done = bpy.data.materials.get("skin")
     if done:
         return done
     m, n = material("skin")
     rest = _rest(n)
-    paint = n.new("ShaderNodeAttribute", attribute_name="paint")
-    col = n.mix(paint.outputs["Alpha"], (.47, .270, .168, 1), paint.outputs["Color"])
-    col = n.mix(n.math("MULTIPLY", n.remap(n.noise(rest, 60, 6.0, .7), .40, .70), .30), col, (.33, .15, .095, 1))
+    col = n.new("ShaderNodeAttribute", attribute_name="paint").outputs["Color"]
+    col = n.mix(n.math("MULTIPLY", n.remap(n.noise(rest, 60, 6.0, .7), .40, .70), .22), col, (.33, .15, .095, 1))
+    strands = n.noise(_scaled(n, rest, (1, 1, .28)), 2600, 2.0, .6)
+    hair = _value(n, "hair")
+    hair = n.math("MULTIPLY", n.remap(n.math("ADD", hair, n.math("MULTIPLY", n.math("SUBTRACT", strands, .5), 1.5)), .28, .62),
+                  n.remap(hair, .05, .30))
+    col = n.mix(hair, col, (.014, .011, .010, 1))
     pores = n.noise(rest, 1100, 3.0, .7)
-    bump = n.new("ShaderNodeBump", {"Strength": .7, "Distance": .0005, "Height": pores})
-    bump = n.new("ShaderNodeBump", {"Strength": .5, "Distance": .0012, "Height": n.noise(rest, 160, 4.0), "Normal": bump.outputs[0]})
-    gloss = n.math("MULTIPLY_ADD", n.noise(rest, 90, 4.0), .24, .50)
+    bump = n.new("ShaderNodeBump", {"Strength": .6, "Distance": .0004, "Height": pores})
+    bump = n.new("ShaderNodeBump", {"Strength": .4, "Distance": .0010, "Height": n.noise(rest, 160, 4.0), "Normal": bump.outputs[0]})
+    gloss = n.math("MULTIPLY_ADD", n.noise(rest, 90, 4.0), .24, .46)
+    gloss = n.math("MULTIPLY_ADD", hair, .2, gloss)
     n.out(n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": gloss, "Normal": bump.outputs[0],
                                              "Specular IOR Level": .35, "Subsurface Weight": .06,
                                              "Subsurface Radius": (.006, .002, .001), "Subsurface Scale": 1.0}).outputs[0])
+    return m
+
+
+def eye():
+    done = bpy.data.materials.get("eye")
+    if done:
+        return done
+    m, n = material("eye")
+    col = n.new("ShaderNodeAttribute", attribute_name="paint").outputs["Color"]
+    n.out(n.new("ShaderNodeBsdfPrincipled", {"Base Color": col, "Roughness": .12}).outputs[0])
     return m
 
 
