@@ -14,6 +14,7 @@ from .soldier_rig import BONES
 
 _SHOULDER, _ELBOW, _WRIST = (Vector(BONES[b][i]) for b, i in (("upperarm_l", 1), ("forearm_l", 1), ("forearm_l", 2)))
 _UPPER, _LOWER = _ELBOW - _SHOULDER, _WRIST - _ELBOW
+WAIST = 1.040                                              # middle of the belt, which the jacket is tucked into
 
 
 def _mirrored(c):
@@ -38,11 +39,6 @@ def _collider(wearer):
     """The body from MPFB plus boots, for the cloth to fall on."""
     bm = bmesh.new()
     bm.from_mesh(wearer.data)
-    bpy.data.objects.remove(wearer)
-    bm.normal_update()
-    for v, n in [(v, v.normal.copy()) for v in bm.verts]:  # the jacket is cut for narrower shoulders
-        reach = min(max((abs(v.co.y) - .10) / .05, 0), 1) * min(max((v.co.z - 1.24) / .08, 0), 1)
-        v.co -= n * .014 * reach
     for k in (1, -1):
         limb(bm, (-.014, .150 * k, .262), (-.014, .150 * k, .100), .066, .060)
     ob = fused("wearer", bm, .012, .5, 2)
@@ -51,25 +47,35 @@ def _collider(wearer):
     return ob
 
 
-def _jacket():
+def _jacket(wearer):
+    """Cut to the wearer: the body itself, smoothed and let out, with straight sleeves and a filled-in waist."""
     bm = bmesh.new()
-    rings(bm, [(.790, .166, .214), (.860, .164, .211), (.930, .158, .204), (1.00, .148, .192), (1.12, .140, .182),
-               (1.24, .144, .188), (1.35, .142, .194), (1.42, .124, .184), (1.465, .090, .128), (1.51, .066, .072)])
+    bm.from_mesh(wearer.data)
+    for _ in range(10):
+        bmesh.ops.smooth_vert(bm, verts=bm.verts, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.normal_update()
+    for v, n in [(v, v.normal.copy()) for v in bm.verts]:
+        v.co += n * .006
+    rings(bm, [(.960, .010, .112, .160), (WAIST, .016, .108, .152), (1.12, .012, .108, .146), (1.20, .006, .116, .162),
+               (1.28, .004, .124, .176), (1.36, .002, .122, .170), (1.42, -.006, .108, .150)])
     for k in (1, -1):
         def p(v):
             return (v.x, v.y * k, v.z)
-        limb(bm, p(Vector((0, .160, 1.400))), p(_ELBOW), .076, .061)
-        limb(bm, p(_ELBOW), p(_ELBOW + _LOWER * .62), .061, .050)
-        limb(bm, p(_ELBOW + _LOWER * .62), p(_WRIST + _LOWER * .1), .050, .040)
-    ob = fused("jacket", bm, .0092, .5, 3)
-    _open(ob, [((0, 0, .812), (0, 0, -1)), ((0, 0, 1.488), (0, 0, 1)),
+        limb(bm, p(_SHOULDER + _UPPER * .15), p(_SHOULDER + _UPPER * .60), .066, .063)
+        limb(bm, p(_SHOULDER + _UPPER * .60), p(_ELBOW), .063, .055)
+        limb(bm, p(_ELBOW), p(_ELBOW + _LOWER * .30), .056, .056)
+        limb(bm, p(_ELBOW + _LOWER * .30), p(_ELBOW + _LOWER * .80), .056, .043)
+        limb(bm, p(_ELBOW + _LOWER * .80), p(_WRIST + _LOWER * .1), .043, .034)
+    ob = fused("jacket", bm, .0092, .5, 4)
+    _open(ob, [((0, 0, WAIST - .030), (0, 0, -1)), ((0, 0, 1.488), (0, 0, 1)),
                (_WRIST, _LOWER), ((_WRIST.x, -_WRIST.y, _WRIST.z), (_LOWER.x, -_LOWER.y, _LOWER.z))])
     return ob
 
 
 def _trousers():
     bm = bmesh.new()
-    rings(bm, [(.850, .112, .150), (.930, .132, .172), (1.02, .112, .150)])
+    rings(bm, [(.850, 0, .112, .150), (.930, .002, .124, .170), (1.00, .010, .116, .162), (WAIST, .016, .112, .156),
+               (1.10, .016, .112, .156)])
     for k in (1, -1):
         def p(x, y, z):
             return (x, y * k, z)
@@ -77,7 +83,7 @@ def _trousers():
         limb(bm, p(.015, .130, .500), p(-.006, .147, .375), .087, .084)
         limb(bm, p(-.006, .147, .375), p(-.013, .150, .292), .084, .060)   # bloused into the boot
     ob = fused("trousers", bm, .0092, .5, 3)
-    _open(ob, [((0, 0, .985), (0, 0, 1)), ((0, 0, .270), (0, 0, -1))])
+    _open(ob, [((0, 0, WAIST + .020), (0, 0, 1)), ((0, 0, .270), (0, 0, -1))])
     return ob
 
 
@@ -87,7 +93,8 @@ def _open(ob, planes):
     bm.from_mesh(ob.data)
     for co, no in planes:
         co, no = Vector(co), Vector(no).normalized()
-        near = [f for f in bm.faces if (f.calc_center_median() - co).length < .30] if abs(no.z) < .95 else bm.faces[:]
+        level = abs(no.z) > .95                            # hands hang lower than the waist, so the arms are left alone
+        near = [f for f in bm.faces if (abs(f.calc_center_median().y) < .32 if level else (f.calc_center_median() - co).length < .30)]
         geom = list({*near, *(e for f in near for e in f.edges), *(v for f in near for v in f.verts)})
         bmesh.ops.bisect_plane(bm, geom=geom, dist=.0015, plane_co=co, plane_no=no, clear_outer=True)
     bm.to_mesh(ob.data)
@@ -105,17 +112,17 @@ def _longer(ob, c):
         q, side = _mirrored(c)
         a = min(max((q - _SHOULDER).dot(_UPPER) / _UPPER.length_squared, 0), 1)
         b = min(max((q - _ELBOW).dot(_LOWER) / _LOWER.length_squared, 0), 1)
-        o = _UPPER * a * .27 + _LOWER * b * .33
+        o = _UPPER * a * .10 + _LOWER * b * .08
         c += Vector((o.x, o.y * side, o.z))
-    elif c.z < 1.42:
-        c.z -= (1.42 - c.z) * .11
+    elif c.z < 1.30:
+        c.z -= (1.30 - c.z) * .07
     return c
 
 
 def _held(ob, c):
     if ob.name.startswith("trousers"):
-        return c.z > .95 or c.z < .292
-    return c.z > 1.465 or (_on_sleeve(c) and _along_forearm(c)[0] > .80)
+        return c.z > 1.00 or c.z < .292
+    return c.z > 1.465 or (c.z < WAIST + .012 and abs(c.y) < .30) or (_on_sleeve(c) and _along_forearm(c)[0] > .80)
 
 
 def _drape(garments, frames=32):
@@ -245,12 +252,12 @@ class _Tailor:
             v.co = near[0] - near[1] * .002
         self._add("pad", bm, mat)
 
-    def band(self, a, b, ra, rb, mat, thick=.0035, ring=40):
-        """Turned tube around a limb: cuff."""
+    def band(self, a, b, ra, rb, mat, thick=.0035, ring=40, close=0.0):
+        """Turned tube around a limb: cuff. close: how far the end reaches inward, to meet what comes out of it."""
         a, b = Vector(a), Vector(b)
         q = (b - a).to_track_quat("Z", "X")
         length = (b - a).length
-        prof = [(.002, ra - .006), (0, ra), (.002, ra + thick), (length - .002, rb + thick), (length, rb), (length - .004, rb - .006)]
+        prof = [(.002, ra - .006), (0, ra), (.002, ra + thick), (length - .002, rb + thick), (length, rb), (length - .004, rb - .006 - close)]
         bm = bmesh.new()
         rows = [[bm.verts.new(a + q @ Vector((r * math.cos(k * math.tau / ring), r * math.sin(k * math.tau / ring), z)))
                  for k in range(ring)] for z, r in prof]
@@ -326,11 +333,11 @@ def _collar(t, mat, paint):
             for j in range(m):
                 bm.faces.new((r0[j], r1[j], r1[j + 1], r0[j + 1]))
         t._add("collar", bm, material)
-    sheet(.27, math.tau - .27, 0, 1, 72, 14, 0, mat)
-    sheet(.27, math.tau - .27, .45, .985, 72, 8, -.003, mat)
+    sheet(.012, math.tau - .012, 0, 1, 72, 14, 0, mat)
+    sheet(.012, math.tau - .012, .45, .985, 72, 8, -.003, mat)
     for s in (1, -1):
-        sheet(.33 * s, .68 * s, .50, .95, 8, 8, .0026, paint["red"])
-        sheet(.49 * s, .525 * s, .53, .92, 2, 8, .0042, paint["yellow"])
+        sheet(.20 * s, .52 * s, .50, .95, 8, 8, .0026, paint["red"])
+        sheet(.345 * s, .375 * s, .53, .92, 2, 8, .0042, paint["yellow"])
 
 
 def uniform(jump, wearer):
@@ -338,9 +345,11 @@ def uniform(jump, wearer):
     mat, black = camo_cloth(), bpy.data.materials.get("black_cloth") or cloth("black_cloth", (.013, .013, .014), .88)
     paint = {"red": principled("tab_red", (.62, .022, .016), .75), "yellow": principled("tab_yellow", (.85, .58, .045), .7),
              "field": principled("patch_green", (.010, .050, .040), .8)}
-    wearer = _collider(wearer)
-    jacket, trousers = _drape([_jacket(), _trousers()])
+    jacket = _jacket(wearer)
+    body = _collider(wearer)
     bpy.data.objects.remove(wearer)
+    jacket, trousers = _drape([jacket, _trousers()])
+    bpy.data.objects.remove(body)
     for v in jacket.data.vertices:
         if _on_sleeve(v.co):
             t, r = _along_forearm(v.co)
@@ -354,21 +363,28 @@ def uniform(jump, wearer):
         ob.data.materials.append(mat)
 
     j = _Tailor(jacket)
-    j.panel([_rect(.040, .640)], (0, 0, 1.135), (1, 0, 0), (0, 0, 1), mat, lift=.004, stiff=.3, res=.012)          # button placket
-    for z in (.86, .95, 1.04):
-        j.panel([_disc(.0065)], (0, 0, z), (1, 0, 0), (0, 0, 1), black, lift=.0065, stiff=1)
+    j.panel([_rect(.036, .400)], (0, 0, 1.262), (1, 0, 0), (0, 0, 1), mat, lift=.0035, stiff=.6, res=.012)         # button placket
+    for z in (1.12, 1.20, 1.28, 1.36, 1.43):
+        j.panel([_disc(.0055)], (0, 0, z), (1, 0, 0), (0, 0, 1), black, lift=.0055, stiff=1)
     for k in (1, -1):
         cuff = Vector((1, k, 1))
-        a, b = _ELBOW + _LOWER * .86, _WRIST + _LOWER * .03
-        j.band(a * cuff, b * cuff, .0435, .0405, mat)
-        j.panel([_rect(.115, .120, cut=.012)], (.10, .105 * k, .895), (1, .45 * k, 0), (0, 0, 1), mat, lift=.004, puff=.008)   # hip pocket
-        j.panel([_rect(.122, .046, 0, .046, cut=.010)], (.10, .105 * k, .895), (1, .45 * k, 0), (0, 0, 1), mat, lift=.011, puff=.004)
-        e, along = _ELBOW * cuff, ((_UPPER.normalized() + _LOWER.normalized()) * cuff).normalized()
-        j.pad([(e - along * .070, along), (e + along * .085, -along), ((0, .26 * k, 0), (0, k, 0))], .0085, black, iron=14)   # elbow pad
+        a, b = _ELBOW + _LOWER * .84, _WRIST + _LOWER * .02
+        j.band(a * cuff, b * cuff, .0400, .0345, mat, close=.016)
+        j.band((_WRIST - _LOWER * .01) * cuff, (_WRIST + _LOWER * .045) * cuff, .0275, .0275, black, thick=.002, close=.010)    # glove cuff
+        e = _ELBOW * cuff
+        back, along = Vector((-.80, .55 * k, .05)), _LOWER * cuff
+        pad = [(-.026, -.048), (.026, -.048), (.037, -.026), (.037, .026), (.026, .048), (-.026, .048), (-.037, .026), (-.037, -.026)]
+        j.panel([pad], e, back, along, black, lift=.005, puff=.007, stiff=.9)                                    # elbow pad
     _shield_patch(j, paint)
     _collar(j, mat, paint)
 
     t = _Tailor(trousers)
+    t.pad([((0, 0, WAIST - .023), (0, 0, 1)), ((0, 0, WAIST + .023), (0, 0, -1))], .0065, black, iron=10)        # belt
+    plate = dict(at=(0, 0, WAIST), out=(1, 0, 0), up=(0, 0, 1), stiff=1)
+    steel = principled("buckle", (.52, .44, .26), .32, metal=1)
+    plate["bed"] = t.panel([_rect(.066, .050)], mat=steel, lift=.0100, puff=.0015, **plate)
+    star = [((.015 if i % 2 == 0 else .006) * math.sin(i * math.pi / 5), (.015 if i % 2 == 0 else .006) * math.cos(i * math.pi / 5)) for i in range(10)]
+    t.panel([star], mat=principled("buckle_star", (.16, .11, .04), .4, metal=1), lift=.0135, **plate)
     for k in (1, -1):
         side = dict(at=(.005, .125 * k, .640), out=(.12, k, 0), up=(0, 0, 1))
         t.panel([_rect(.155, .175, cut=.014)], mat=mat, lift=.005, puff=.014, **side)           # cargo pocket

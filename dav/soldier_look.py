@@ -47,8 +47,8 @@ def _dusty(n, vec, color, amount, dirt=(.070, .056, .038, 1)):
     return n.mix(mask, color, dirt), mask
 
 
-def camo(name="camo", shift=(0, 0, 0)):
-    """Light grey cloth with mid-grey patches and thin charcoal slashes lying across the body."""
+def camo(name="camo", shift=(0, 0, 0), tone=1.0):
+    """Light grey cloth with mid-grey patches and thin charcoal slashes lying across the body. tone: darker below 1."""
     m, n = material(name)
     rest = _rest(n)
     pattern = n.new("ShaderNodeVectorMath", {0: rest, 1: shift}, operation="ADD").outputs[0]
@@ -64,7 +64,9 @@ def camo(name="camo", shift=(0, 0, 0)):
         col = n.mix(n.remap(field(offset, scale, stretch, 2.0), lim, lim + .010), col, c)
     slash = n.remap(field((1.3, 8.8, 6.1), 10.5, (.95, .95, 3.0), 2.5), .600, .610)
     col = n.mix(slash, col, (.022, .019, .020, 1))
-    col, dust = _dusty(n, rest, col, .12, (.26, .23, .19, 1))
+    if tone != 1:
+        col = _scaled(n, col, tone)
+    col, dust = _dusty(n, rest, col, .12, tuple(c * tone for c in (.26, .23, .19)) + (1,))
     _surface(n, col, n.math("MULTIPLY_ADD", dust, .1, .84), 0.0, (n.noise(rest, 70, 3.0), .0016), (_weave(n, rest, .0011), .00006))
     return m
 
@@ -142,6 +144,8 @@ def gear_material(old):
     name = old.name.split(".")[0]
     if name == "camo":
         return bpy.data.materials.get("camo_kit") or camo("camo_kit", (2.9, 6.3, 4.4))   # cut from another part of the roll
+    if name == "camo_dark":                                # heavier cloth of the vest, so that it stands apart from the shirt
+        return bpy.data.materials.get("camo_vest") or camo("camo_vest", (5.3, 1.9, 7.7), .42)
     look = _GEAR.get(name)
     if not look:
         return old

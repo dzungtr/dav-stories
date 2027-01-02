@@ -31,9 +31,9 @@ def limb(bm, a, b, ra, rb, flat=1.0, steps=10, ring=16):
 
 
 def rings(bm, prof, ring=32):
-    """Closed body of elliptic slices: z, radius along X, radius along Y."""
-    rows = [[bm.verts.new((rx * math.cos(k * math.tau / ring), ry * math.sin(k * math.tau / ring), z))
-             for k in range(ring)] for z, rx, ry in prof]
+    """Closed body of elliptic slices: z, middle on X, radius along X, radius along Y."""
+    rows = [[bm.verts.new((x + rx * math.cos(k * math.tau / ring), ry * math.sin(k * math.tau / ring), z))
+             for k in range(ring)] for z, x, rx, ry in prof]
     for r0, r1 in zip(rows, rows[1:]):
         for k in range(ring):
             bm.faces.new((r0[k], r0[(k + 1) % ring], r1[(k + 1) % ring], r1[k]))
@@ -257,16 +257,16 @@ def _eye(x, y, z, r):
 def _bone_weights(ob):
     """Weights fall off with distance measured in bone radii."""
     co = coords(ob.data)
-    sleeve = _step(np.abs(co[:, 1]), .115, .200)
+    sleeve = _step(np.abs(co[:, 1]) - 1.2 * np.maximum(1.30 - co[:, 2], 0), .115, .200)   # the side under the armpit stays with the chest
     w = {}
     for b, (_, h, t, r) in BONES.items():
         if b.startswith(("upperarm", "forearm")):
-            r *= 1.35                              # loose sleeve
+            r *= 1.25                              # loose sleeve
         w[b] = 1 / (_segment_distance(co, np.array(h), np.array(t)) / r + .05) ** 7
         if b.startswith("upperarm"):
             w[b] *= sleeve + 1e-4
         elif b in ("pelvis", "spine", "chest"):    # otherwise a raised arm pulls a wing out of the jacket
-            w[b] *= 1 - _step(np.abs(co[:, 1]), .195, .235) * (co[:, 2] > 1.08) * .995
+            w[b] *= 1 - _step(np.abs(co[:, 1]), .195, .240) * (co[:, 2] > 1.08) * .995
         if b.endswith("_l"):
             w[b] *= co[:, 1] > -.004
         elif b.endswith("_r"):

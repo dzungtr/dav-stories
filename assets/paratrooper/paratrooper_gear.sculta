@@ -4,6 +4,7 @@
 # Weapon and radio are outside shapes only, for film.
 
 def _camo(m) = m | mat("camo", color=(0.46,0.45,0.45), metallic=0, roughness=0.85)
+def _vest(m) = m | mat("camo_dark", color=(0.20,0.20,0.20), metallic=0, roughness=0.9)
 def _olive(m) = m | mat("olive", color=(0.045,0.055,0.030), metallic=0, roughness=0.6)
 def _strap(m) = m | mat("strap", color=(0.014,0.014,0.015), metallic=0, roughness=0.85)
 def _rubber(m) = m | mat("rubber", color=(0.018,0.018,0.02), metallic=0, roughness=0.55)
@@ -59,33 +60,33 @@ head__strap_l = _flat([(0.090, 0.046, 1.560), (0.050, 0.086, 1.572), (-0.006, 0.
 head__strap_r = _flat([(0.090, -0.046, 1.560), (0.050, -0.086, 1.572), (-0.006, -0.100, 1.596)], 0.016, up=(0,0,1)) | _web()
 
 # --- vest: shell over the jacket, black webbing on the shoulders, pouches, radio ---
-def _oval(rx, ry, g) = [((rx + g)*cos(k*pi/32), (ry + g)*sin(k*pi/32)) for k in range(64)]
-def _torso(g) = loft([(0.96, _oval(0.153,0.198,g)), (1.00, _oval(0.148,0.192,g)), (1.12, _oval(0.140,0.182,g)), (1.24, _oval(0.144,0.188,g)), (1.35, _oval(0.142,0.194,g)), (1.42, _oval(0.126,0.184,g)), (1.465, _oval(0.092,0.140,g))])
+def _oval(cx, rx, ry, g) = [(cx + (rx + g)*cos(k*pi/32), (ry + g)*sin(k*pi/32)) for k in range(64)]
+def _torso(g) = loft([(1.05, _oval(0.017,0.120,0.150,g)), (1.12, _oval(0.016,0.122,0.152,g)), (1.18, _oval(0.010,0.134,0.174,g)), (1.24, _oval(0.007,0.139,0.196,g)), (1.35, _oval(0.006,0.137,0.202,g)), (1.42, _oval(0.006,0.121,0.186,g)), (1.465, _oval(0.006,0.088,0.142,g))])
 _arms = [cyl(0.118, 0.14, segs=48, axis=y) | scale(1, 1, 1.25) | move(0, 0.205*s, 1.370) for s in [-1, 1]]
 _neck = cyl(0.088, 0.8, segs=48, axis=x) | scale(1, 1, 0.95) | move(0, 0, 1.475)
-chest__vest = _torso(0.024) | cut(_torso(0.004)) | cut(box(1, 1, 0.20, at=(0, 0, 0.985))) | cut(_arms) | cut(_neck) | smooth(40) | _camo()
-_over = [(0.166, 0.103, 1.235), (0.1675, 0.103, 1.300), (0.165, 0.103, 1.360), (0.150, 0.103, 1.415), (0.118, 0.103, 1.462), (0.065, 0.104, 1.488), (0, 0.105, 1.497), (-0.065, 0.104, 1.488), (-0.118, 0.103, 1.462), (-0.150, 0.103, 1.415), (-0.165, 0.103, 1.360), (-0.1675, 0.103, 1.300)]
+chest__vest = _torso(0.024) | cut(_torso(0.004)) | cut(box(1, 1, 0.10, at=(0, 0, 1.035))) | cut(_arms) | cut(_neck) | smooth(40) | _vest()
+_over = [(0.166, 0.103, 1.235), (0.1675, 0.103, 1.300), (0.165, 0.103, 1.360), (0.150, 0.103, 1.415), (0.118, 0.103, 1.466), (0.065, 0.104, 1.498), (0, 0.105, 1.514), (-0.060, 0.104, 1.504), (-0.107, 0.103, 1.474), (-0.1388, 0.103, 1.415), (-0.1526, 0.103, 1.360), (-0.1549, 0.103, 1.300)]
 def _side(path, s, g=0) = [(x + (g if x > 0.10 else (-g if x < -0.10 else 0)), y*s, z + (g if abs(x) < 0.13 else 0)) for (x, y, z) in path]
-chest__yoke = union([_flat(nurbs(_side(_over, s, -0.003), segs=44), 0.064, t=0.007) for s in [-1, 1]]) | smooth(40) | _camo()
+chest__yoke = union([_flat(nurbs(_side(_over, s, -0.003), segs=44), 0.064, t=0.007) for s in [-1, 1]]) | smooth(40) | _vest()
 chest__shoulder_straps = union([_flat(nurbs(_side(_over, s, 0.002), segs=44), 0.042) for s in [-1, 1]]) | smooth(40) | _strap()
 _bands = [box(0.5, 0.235, 0.020, at=(0.25, 0, z)) for z in [1.255, 1.100]]
 chest__webbing = _torso(0.0265) | cut(_torso(0.022)) | intersect(_bands) | smooth(40) | _strap()
 chest__trim = union([_torso(0.0265) | cut(_torso(0.022)) | intersect(box(0.5, 0.5, 0.007, at=(0, 0, z))) | cut(_arms) | cut(_neck) for z in [1.0885, 1.3265]]) | smooth(40) | _strap()
 def _pouch(w, h, d) = union([box(d, w, h) | bevel(all, 0.008, segs=3), box(d + 0.008, w + 0.006, h*0.36, at=(0.002, 0, h*0.34)) | bevel(all, 0.006, segs=2)])
-chest__mags = union([_pouch(0.066, 0.135, 0.034) | move(0.184 - 0.010*abs(i), 0.072*i, 1.165) for i in [-1, 0, 1]]) | smooth(40) | _camo()
+chest__mags = union([_pouch(0.066, 0.135, 0.034) | move(0.184 - 0.010*abs(i), 0.072*i, 1.165) for i in [-1, 0, 1]]) | smooth(40) | _vest()
 chest__mag_tabs = union([box(0.006, 0.018, 0.045, at=(0.2085 - 0.010*abs(i), 0.072*i, 1.185)) | bevel(all, 0.0015) for i in [-1, 0, 1]]) | _strap()
-chest__radio_pouch = box(0.036, 0.060, 0.100) | bevel(all, 0.007, segs=2) | rot(0, 0, 34) | move(0.163, 0.132, 1.285) | smooth(40) | _camo()
+chest__radio_pouch = box(0.036, 0.060, 0.100) | bevel(all, 0.007, segs=2) | rot(0, 0, 34) | move(0.163, 0.132, 1.285) | smooth(40) | _vest()
 chest__radio = box(0.028, 0.050, 0.050) | bevel(all, 0.004, segs=2) | add(cyl(0.007, 0.018, segs=16) | move(0, 0.014, 0.030)) | rot(0, 0, 34) | move(0.163, 0.132, 1.345) | _rubber()
 chest__antenna = tube([(0.155, 0.144, 1.370), (0.156, 0.147, 1.45), (0.160, 0.155, 1.55), (0.168, 0.168, 1.66)], r=0.0016) | add(cyl(0.0045, 0.03, segs=12) | move(0.155, 0.144, 1.385)) | _rubber()
 
 # --- parachute and oxygen, jump only. Container lies on the vest, risers run over its shoulder straps ---
 _case = fillet2d([(-0.185,0.93,0.03),(0.185,0.93,0.03),(0.170,1.49,0.06),(-0.170,1.49,0.06)], segs=6)
-chest__container = extrude2d(_case, -0.355, -0.155, plane="yz") | bevel(sharp, 0.022, segs=3) | smooth(40) | _pack()
-def _flap(w, h, z) = extrude2d(fillet2d([(-w,z-h,0.02),(0,z-h-0.02,0.02),(w,z-h,0.02),(w,z+h,0.012),(-w,z+h,0.012)], segs=4), -0.369, -0.350, plane="yz") | bevel(sharp, 0.004, segs=2)
+chest__container = extrude2d(_case, -0.332, -0.132, plane="yz") | bevel(sharp, 0.022, segs=3) | smooth(40) | _pack()
+def _flap(w, h, z) = extrude2d(fillet2d([(-w,z-h,0.02),(0,z-h-0.02,0.02),(w,z-h,0.02),(w,z+h,0.012),(-w,z+h,0.012)], segs=4), -0.346, -0.327, plane="yz") | bevel(sharp, 0.004, segs=2)
 chest__flap_top = _flap(0.125, 0.080, 1.375) | smooth(40) | _web()
 chest__flap_low = _flap(0.140, 0.100, 1.115) | smooth(40) | _web()
-chest__pins = union([box(0.006, 0.060, 0.010, at=(-0.370, 0, 1.262)), cyl(0.007, 0.006, segs=16, axis=x) | move(-0.371, 0, 1.33), cyl(0.007, 0.006, segs=16, axis=x) | move(-0.371, 0, 1.06)]) | _steel()
-_rise = [(-0.165, 0.112, 1.470), (-0.118, 0.108, 1.478), (-0.065, 0.105, 1.498), (0, 0.105, 1.507), (0.065, 0.105, 1.498), (0.120, 0.104, 1.472), (0.157, 0.104, 1.420), (0.1735, 0.104, 1.355), (0.1755, 0.106, 1.290), (0.172, 0.112, 1.215), (0.168, 0.118, 1.130), (0.166, 0.122, 1.030)]
+chest__pins = union([box(0.006, 0.060, 0.010, at=(-0.334, 0, 1.262)), cyl(0.007, 0.006, segs=16, axis=x) | move(-0.348, 0, 1.33), cyl(0.007, 0.006, segs=16, axis=x) | move(-0.348, 0, 1.06)]) | _steel()
+_rise = [(-0.160, 0.112, 1.462), (-0.118, 0.108, 1.486), (-0.065, 0.105, 1.514), (0, 0.105, 1.524), (0.065, 0.105, 1.508), (0.120, 0.104, 1.477), (0.157, 0.104, 1.420), (0.1735, 0.104, 1.355), (0.1755, 0.106, 1.290), (0.172, 0.112, 1.215), (0.168, 0.118, 1.130), (0.166, 0.122, 1.030)]
 chest__riser_l = _flat(nurbs(_rise, segs=44), 0.044, t=0.005) | smooth(40) | _web()
 chest__riser_r = _flat(nurbs(_side(_rise, -1), segs=44), 0.044, t=0.005) | smooth(40) | _web()
 chest__strap = _flat([(0.1775, 0.112, 1.318), (0.1810, 0.060, 1.317), (0.1820, 0, 1.316), (0.1810, -0.060, 1.317), (0.1775, -0.112, 1.318)], 0.026, up=(0,0,1), t=0.004) | _web()
@@ -97,11 +98,9 @@ chest__ripcord = tube([(0.176, -0.118, 1.290), (0.196, -0.122, 1.275), (0.198, -
 chest__hose = tube(bezier([(0.150, 0, 1.535), (0.250, 0.01, 1.47), (0.250, 0.13, 1.44), (0.185, 0.178, 1.36), (0.150, 0.168, 1.262)], segs=48), r=0.014) | _rubber()
 chest__oxygen = revolve([(0,0),(0.030,0),(0.038,0.010),(0.038,0.170),(0.030,0.186),(0.014,0.192),(0.014,0.206),(0,0.206)], segs=32) | move(0.150, 0.168, 1.060) | smooth(40) | _olive()
 
-pelvis__belt = _torso(0.013) | cut(_torso(0.004)) | intersect(box(1, 1, 0.044, at=(0, 0, 1.012))) | smooth(40) | _web()
-pelvis__buckle = box(0.008, 0.070, 0.050) | cut(box(0.03, 0.048, 0.030)) | add(box(0.008, 0.048, 0.006)) | bevel(sharp, 0.001) | move(0.166, 0, 1.012) | _steel()
-pelvis__pack = box(0.165, 0.36, 0.25, at=(0.262, 0, 0.930)) | bevel(all, 0.045, segs=4) | smooth(50) | _pack()
-pelvis__pack_flap = box(0.173, 0.372, 0.085, at=(0.263, 0, 1.019)) | bevel(all, 0.038, segs=4) | smooth(50) | _pack()
-def _loop(y) = box(0.184, 0.030, 0.262, at=(0.262, y, 0.930)) | bevel(all, 0.0135, segs=3) | add(box(0.010, 0.042, 0.030, at=(0.356, y, 0.965)) | bevel(all, 0.002))
+pelvis__pack = box(0.165, 0.36, 0.25, at=(0.238, 0, 0.930)) | bevel(all, 0.045, segs=4) | smooth(50) | _pack()
+pelvis__pack_flap = box(0.173, 0.372, 0.085, at=(0.239, 0, 1.019)) | bevel(all, 0.038, segs=4) | smooth(50) | _pack()
+def _loop(y) = box(0.184, 0.030, 0.262, at=(0.238, y, 0.930)) | bevel(all, 0.0135, segs=3) | add(box(0.010, 0.042, 0.030, at=(0.332, y, 0.965)) | bevel(all, 0.002))
 pelvis__pack_strap_l = _loop(0.09) | smooth(40) | _web()
 pelvis__pack_strap_r = _loop(-0.09) | smooth(40) | _web()
 
@@ -128,13 +127,13 @@ def _slung(m) = m | rot(0, 84, 0) | rot(0, 0, 90) | move(-0.010, 0.262, 1.000)
 pelvis__rifle = _carbine | _slung() | _gun()
 pelvis__optic = _scope | _slung() | _rubber()
 pelvis__glass = _glass | _slung() | _lens()
-pelvis__sling = _flat([(-0.010, 0.262, 1.165), (-0.040, 0.245, 1.240), (-0.070, 0.205, 1.330), (-0.100, 0.165, 1.420)], 0.026, up=(1,0,0), t=0.003) | _strap()
+pelvis__sling = _flat([(-0.010, 0.262, 1.165), (-0.040, 0.245, 1.240), (-0.070, 0.205, 1.330), (-0.100, 0.165, 1.420), (-0.128, 0.135, 1.462)], 0.026, up=(1,0,0), t=0.003) | _strap()
 # ground: across the chest, muzzle up toward the left shoulder, right side out
 def _across(m) = m | rot(0, -36, 0) | rot(0, 0, 90) | rot(0, 0, -6) | move(0.262, -0.010, 1.190)
 chest__rifle = _carbine | _across() | _gun()
 chest__optic = _scope | _across() | _rubber()
 chest__glass = _glass | _across() | _lens()
-chest__sling = union([_flat(nurbs([(0.262, 0.150, 1.300), (0.225, 0.158, 1.370), (0.165, 0.150, 1.440), (0.110, 0.140, 1.490), (0.050, 0.130, 1.516), (0, 0.124, 1.524), (-0.060, 0.118, 1.518), (-0.120, 0.108, 1.482), (-0.160, 0.095, 1.420)], segs=32), 0.028, t=0.003), _flat(nurbs([(-0.150, 0.098, 1.445), (-0.166, 0.070, 1.415), (-0.176, 0, 1.345), (-0.180, -0.080, 1.260), (-0.150, -0.155, 1.150), (-0.060, -0.222, 1.075), (0.060, -0.226, 1.050), (0.180, -0.185, 1.065), (0.250, -0.145, 1.085)], segs=40), 0.028, up=(0,0.7,-0.7), t=0.003), box(0.014, 0.044, 0.030) | bevel(all, 0.003) | rot(-28, 0, 0) | rot(0, 24, 0) | move(-0.157, 0.094, 1.428)]) | smooth(40) | _strap()
+chest__sling = union([_flat(nurbs([(0.262, 0.150, 1.300), (0.225, 0.158, 1.370), (0.165, 0.150, 1.440), (0.110, 0.140, 1.490), (0.050, 0.130, 1.522), (0, 0.124, 1.534), (-0.060, 0.118, 1.524), (-0.120, 0.108, 1.482), (-0.148, 0.095, 1.420)], segs=32), 0.028, t=0.003), _flat(nurbs([(-0.140, 0.098, 1.445), (-0.154, 0.070, 1.415), (-0.159, 0, 1.345), (-0.150, -0.080, 1.245), (-0.105, -0.145, 1.150), (-0.040, -0.184, 1.095), (0.060, -0.192, 1.070), (0.180, -0.172, 1.070), (0.250, -0.145, 1.085)], segs=40), 0.028, up=(0,0.7,-0.7), t=0.003), box(0.014, 0.044, 0.030) | bevel(all, 0.003) | rot(-28, 0, 0) | rot(0, 24, 0) | move(-0.146, 0.094, 1.428)]) | smooth(40) | _strap()
 
 # --- limbs ---
 forearm_l__altimeter = cyl(0.036, 0.020, segs=36) | bevel(sharp, 0.004, segs=2) | rot(-48.7, 0, 0) | move(0.014, 0.564, 1.101) | smooth(40) | _rubber()

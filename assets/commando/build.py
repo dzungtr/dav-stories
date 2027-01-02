@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 from dav.soldier_rig import BONES, hand_axes  # noqa: E402
 
 MPFB, VERSION = "bl_ext.user_default.mpfb", (2, 0, 18)
-MACRO = dict(gender=1.0, age=.57, muscle=.70, weight=.47, height=.60, proportions=.60,
+MACRO = dict(gender=1.0, age=.57, muscle=.92, weight=.52, height=.60, proportions=.60,
              race=dict(asian=1.0, caucasian=0.0, african=0.0))
 TARGETS = {  # folder/name: weight. "*" stands for both sides
     "head/head-square": .45, "head/head-age-incr": .35, "head/head-fat-decr": .25,
@@ -31,6 +31,9 @@ TARGETS = {  # folder/name: weight. "*" stands for both sides
     "chin/chin-width-incr": .25, "chin/chin-prominent-incr": .20, "chin/chin-bones-incr": .45,
     "cheek/*-cheek-bones-incr": .35, "cheek/*-cheek-volume-decr": .25,
     "mouth/mouth-scale-horiz-incr": .15, "mouth/mouth-laugh-lines-in": .45, "mouth/mouth-upperlip-volume-decr": .30, "mouth/mouth-lowerlip-volume-decr": .25, "neck/neck-scale-horiz-incr": .40,
+    "torso/torso-vshape-incr": .60, "torso/torso-muscle-dorsi-incr": .60, "torso/torso-muscle-pectoral-incr": .50,
+    "stomach/stomach-tone-incr": .60, "arms/*-upperarm-shoulder-muscle-incr": .45, "arms/*-upperarm-muscle-incr": .70,
+    "arms/*-lowerarm-muscle-incr": .60,
 }
 HAND = .96                                                 # size of the hand against MPFB's
 EYES_Z, HEAD_X = 1.638, -.043                              # where the head sits in the helmet
@@ -170,7 +173,7 @@ def wearer(source, co, body):
     """Body without any detail: melted, smoothed, no head, hands or feet."""
     ob = part("wearer", source, co, body, {}, 0)
     bpy.context.view_layer.objects.active = ob
-    for kind, props in (("REMESH", dict(mode="VOXEL", voxel_size=.016)), ("SMOOTH", dict(factor=.5, iterations=10))):
+    for kind, props in (("REMESH", dict(mode="VOXEL", voxel_size=.011)), ("SMOOTH", dict(factor=.5, iterations=6))):
         mod = ob.modifiers.new(kind, kind)
         for a, v in props.items():
             setattr(mod, a, v)

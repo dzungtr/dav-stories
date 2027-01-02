@@ -48,7 +48,7 @@ for _part in ("boot_upper", "boot_facing", "boot_laces", "boot_eyelets"):
 OUTFITS = {
     "jump": {"chest__container", "chest__flap_top", "chest__flap_low", "chest__pins", "chest__riser_l", "chest__riser_r",
              "chest__strap", "chest__buckles", "chest__ring_l", "chest__ring_r", "chest__ripcord", "chest__hose", "chest__oxygen",
-             "pelvis__belt", "pelvis__buckle", "pelvis__pack", "pelvis__pack_flap", "pelvis__pack_strap_l", "pelvis__pack_strap_r",
+             "pelvis__pack", "pelvis__pack_flap", "pelvis__pack_strap_l", "pelvis__pack_strap_r",
              "pelvis__rifle", "pelvis__optic", "pelvis__glass", "pelvis__sling",
              "head__ear_l", "head__ear_r", "head__nvg_mount", "head__nvg", "head__visor", "head__visor_frame",
              "head__mask", "head__mask_valve", "head__strap_l", "head__strap_r",
@@ -262,8 +262,8 @@ def _reach(side, wrist, elbow):
 
 def patrol(phase=0.0):
     """Standing with the rifle slung across the chest, both hands on it. For the ground outfit."""
-    upper_l, fore_l = _reach("l", LEFT_WRIST, (-.30, .7, -.9))
-    upper_r, fore_r = _reach("r", RIGHT_WRIST, (-.45, .7, -.7))
+    upper_l, fore_l = _reach("l", LEFT_WRIST, (-.30, 1.1, -.9))
+    upper_r, fore_r = _reach("r", RIGHT_WRIST, (-.45, 1.25, -.6))
     out = stand(phase)
     out.update(bend=(0, 0, 0), head=(0, 0, math.sin(phase) * 3), lift=-.006,
                upperarm_l=upper_l, forearm_l=fore_l, hand_l=(0, -.59, .81), palm_l=(-1, 0, 0), fingers_l=(.72, .35, 0, .22),
