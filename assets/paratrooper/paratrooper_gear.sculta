@@ -127,11 +127,11 @@ _carbine_open = union(_core + [_butt_open]) | smooth(35)
 _scope = union([revolve([(0,0),(0.021,0),(0.021,0.020),(0.016,0.030),(0.016,0.085),(0.022,0.095),(0.022,0.125),(0.018,0.125),(0.017,0.118),(0,0.118)], segs=32) | rot(0, 90, 0) | move(-0.085, 0, 0.080), box(0.060, 0.026, 0.026, at=(-0.025, 0, 0.054)) | bevel(all, 0.003), cyl(0.009, 0.016, segs=20) | move(-0.030, 0, 0.100), cyl(0.009, 0.016, segs=20, axis=y) | move(-0.030, -0.022, 0.080)]) | smooth(35)
 _glass = cyl(0.0175, 0.002, segs=28, axis=x) | move(0.0345, 0, 0.080)
 
-def _slung(m) = m | rot(0, 84, 0) | rot(0, 0, 90) | move(-0.010, 0.262, 1.000)
+def _slung(m) = m | rot(0, 84, 0) | rot(0, 0, 90) | move(-0.065, 0.262, 1.000)
 pelvis__rifle = _carbine | _slung() | _gun()
 pelvis__optic = _scope | _slung() | _rubber()
 pelvis__glass = _glass | _slung() | _lens()
-pelvis__sling = _flat([(-0.010, 0.262, 1.165), (-0.040, 0.245, 1.240), (-0.070, 0.205, 1.330), (-0.100, 0.165, 1.420), (-0.128, 0.135, 1.462)], 0.026, up=(1,0,0), t=0.003) | _strap()
+pelvis__sling = _flat([(-0.065, 0.262, 1.165), (-0.082, 0.245, 1.240), (-0.098, 0.205, 1.330), (-0.112, 0.165, 1.420), (-0.128, 0.135, 1.462)], 0.026, up=(1,0,0), t=0.003) | _strap()
 # ground: across the chest, muzzle up toward the left shoulder, right side out
 def _across(m) = m | rot(-15.1, 0, 0) | rot(0, -23.96, 0) | rot(0, 0, 60.18) | move(0.309, 0.069, 1.282)
 chest__rifle = _carbine_open | _across() | _gun()
