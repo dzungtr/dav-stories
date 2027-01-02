@@ -12,16 +12,33 @@ from .soldier_rig import BONES, FINGERS, PALMS
 
 GEAR = ROOT / "assets/paratrooper/paratrooper_gear.glb"
 
-# Where the wrists are when both hands hold the rifle of the ground outfit, in the rest pose.
-LEFT_WRIST, RIGHT_WRIST = (.314, .156, 1.199), (.296, -.143, .999)
+# How the hands hold the rifle of the ground outfit, in the rest pose: wrist, side the elbow points to, direction of
+# the hand, direction the palm faces, fingers. Fitted to the surface of chest__rifle, so they change with _across there.
+SUPPORT = dict(wrist=(0.3184, 0.1871, 1.2574), elbow=(-0.425, 0.343, -0.838), along=(0.904, -0.315, 0.288), palm=(-0.359, -0.196, 0.912),
+           fingers=((-6.6, -36.2, -10, 42.9), (79.8, 0.3, 13.7, 18.1), (88.1, -1.2, 12.5, 20.2), (88.6, 0, 17.8, 0.9), (88.2, -0.2, 15.3, 5.5)))
+FIRING = dict(wrist=(0.2759, -0.1096, 1.1679), elbow=(-0.105, -0.913, -0.393), along=(0.399, 0.872, 0.282), palm=(-0.822, 0.477, -0.312),
+           fingers=((50.7, -13.6, 20.9, -13.9), (-8.5, -9.9, 6, -0.2), (11.6, -0.3, 61.5, 36.8), (32.7, 0.2, 51, 36.8), (20.3, 1.8, 39.4, 23.9)))
 
 # Hand shapes: curl of the fingers, curl of the thumb, spread, share of the curl at the knuckles. 0..1 each.
+# Or one row per digit from the thumb on, in degrees: curl at the first joint, lean toward the thumb, curl at the other two.
 FLAT, RELAXED, GRIP = (.05, .05, .7, 1), (.34, .30, .25, 1), (.95, .80, 0, 1)
 
 
 def _ramp(x):
     x = np.clip(x, 0, 1)
     return x * x * (3 - 2 * x)
+
+
+def _degrees(shape):
+    """Hand shape as one row per digit: curl at the first joint, lean toward the thumb, curl at the other two."""
+    if len(shape) == 5:
+        return shape
+    fingers, thumb, spread, knuckles = shape
+    rows = [(thumb * 38, 0, thumb * 40, thumb * 55)]
+    for i in range(1, 5):
+        curl = fingers * (1 + .07 * (i - 2) * (1 - fingers))
+        rows.append((curl * 72 * knuckles, (2.4 - i) * 5 * (spread - .25), curl * 98, curl * 62))
+    return rows
 
 
 def _hose_weights(co):
@@ -151,7 +168,7 @@ class Soldier:
     def _hand(self, side, shape, frame):
         """Close or open one hand. Keyed only when the shape changes, since a hand has 15 finger bones."""
         old, at = self._hands.get(side, (None, None))
-        moved = old is None or max(abs(a - b) for a, b in zip(old, shape)) > 1e-4
+        moved = old is None or max(abs(a - b) for p, q in zip(_degrees(old), _degrees(shape)) for a, b in zip(p, q)) > .005
         if moved and frame is not None and at is not None:
             self._curl(side, old, at)
         if moved:
@@ -159,16 +176,11 @@ class Soldier:
         self._hands[side] = (tuple(shape), frame)
 
     def _curl(self, side, shape, frame):
-        fingers, thumb, spread, knuckles = shape
-        for i in range(5):
-            for j, full in enumerate((38, 40, 55) if i == 0 else (72, 98, 62)):
-                angle = thumb * full if i == 0 else fingers * full * (1 + .07 * (i - 2) * (1 - fingers))
-                if i and j == 0:
-                    angle *= knuckles
+        for i, (first, lean, second, third) in enumerate(_degrees(shape)):
+            for j, angle in enumerate((first, second, third)):
                 q = Quaternion((1, 0, 0), -math.radians(angle))
-                if i and j == 0:
-                    fan = (2.4 - i) * 5 * (spread - .25) * (1 if side == "l" else -1)
-                    q = Quaternion((0, 0, 1), math.radians(fan)) @ q
+                if j == 0:
+                    q = Quaternion((0, 0, 1), math.radians(lean) * (1 if side == "l" else -1)) @ q
                 pb = self.ob.pose.bones[f"finger{i}{'abc'[j]}_{side}"]
                 pb.rotation_quaternion = q
                 if frame is not None:
@@ -177,7 +189,7 @@ class Soldier:
     def pose(self, frame=None, lean=(0, 0, 0), bend=(0, 0, 0), head=(0, 0, 0), lift=0.0,
              fingers_l=RELAXED, fingers_r=RELAXED, palm_l=None, palm_r=None, **limbs):
         """lean/bend/head: degrees about X, Y, Z of the soldier's own axes, for pelvis, upper body and head.
-        fingers_l/fingers_r: FLAT, RELAXED, GRIP or any mix of them.
+        fingers_l/fingers_r: FLAT, RELAXED, GRIP or any mix of them, or a row of angles per digit.
         palm_l/palm_r: direction the palm faces, if it matters.
         limbs: bone name -> direction the bone points, for example thigh_l=(1, 0, -0.3)."""
         def rot(e):
@@ -245,16 +257,15 @@ def stand(phase=0.0):
                 thigh_r=(-.02, -.09, -1), shin_r=(-.06, -.05, -1), foot_r=(1, -.12, -.3))
 
 
-def _reach(side, wrist, elbow):
+def _reach(wrist, elbow, side):
     """Arm directions that bring the wrist to a rest-pose point, with the elbow toward another direction."""
-    k = 1 if side == "l" else -1
     (_, s, e, _), (_, _, w, _) = BONES[f"upperarm_{side}"], BONES[f"forearm_{side}"]
     s, a, b = Vector(s), (Vector(e) - Vector(s)).length, (Vector(w) - Vector(e)).length
     to = Vector(wrist) - s
     n = min(to.length, (a + b) * .999)
     to.normalize()
     x = (a * a - b * b + n * n) / (2 * n)
-    out = Vector((elbow[0], elbow[1] * k, elbow[2]))
+    out = Vector(elbow)
     out = (out - to * out.dot(to)).normalized()
     upper = to * x + out * math.sqrt(max(a * a - x * x, 0))
     return tuple(upper), tuple(to * n - upper)
@@ -262,12 +273,11 @@ def _reach(side, wrist, elbow):
 
 def patrol(phase=0.0):
     """Standing with the rifle slung across the chest, both hands on it. For the ground outfit."""
-    upper_l, fore_l = _reach("l", LEFT_WRIST, (-.30, 1.1, -.9))
-    upper_r, fore_r = _reach("r", RIGHT_WRIST, (-.45, 1.25, -.6))
     out = stand(phase)
-    out.update(bend=(0, 0, 0), head=(0, 0, math.sin(phase) * 3), lift=-.006,
-               upperarm_l=upper_l, forearm_l=fore_l, hand_l=(0, -.59, .81), palm_l=(-1, 0, 0), fingers_l=(.72, .35, 0, .22),
-               upperarm_r=upper_r, forearm_r=fore_r, hand_r=(0, .81, .59), palm_r=(-1, 0, 0), fingers_r=(.95, .60, 0, .55))
+    out.update(bend=(0, 0, 0), head=(0, 0, math.sin(phase) * 3), lift=-.006)
+    for s, hold in (("l", SUPPORT), ("r", FIRING)):
+        out[f"upperarm_{s}"], out[f"forearm_{s}"] = _reach(hold["wrist"], hold["elbow"], s)
+        out.update({f"hand_{s}": hold["along"], f"palm_{s}": hold["palm"], f"fingers_{s}": hold["fingers"]})
     return out
 
 
@@ -329,7 +339,10 @@ def blend(a, b, t):
             out[k] = a.get(k, 0) * (1 - t) + b.get(k, 0) * t
         elif k.startswith("fingers"):
             x, y = a.get(k, RELAXED), b.get(k, RELAXED)
-            out[k] = tuple(p * (1 - t) + q * t for p, q in zip(x, y))
+            if len(x) != len(y) or len(x) == 5:
+                out[k] = tuple(tuple(p * (1 - t) + q * t for p, q in zip(*rows)) for rows in zip(_degrees(x), _degrees(y)))
+            else:
+                out[k] = tuple(p * (1 - t) + q * t for p, q in zip(x, y))
         elif k.startswith("palm"):
             out[k] = x if t < .5 else y
         elif k in ("lean", "bend", "head"):
